@@ -1,0 +1,6 @@
+{
+  "name": "shiokaze",
+  "private": true,
+  "scripts": { "build": "python3 tools/build.py" },
+  "devDependencies": { "three": "0.187.0" }
+}

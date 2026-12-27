@@ -1,0 +1,124 @@
+// 人物の形・動き・街の通行人
+import * as THREE from 'three';
+import { loft, clamp, lerp, damp, smooth, angDiff, rand, pick, dist2, rgb } from './util.js';
+import { game } from './state.js';
+import { blockX, blockZ, G, SEA } from './world.js';
+import { isBlock } from './grid.js';
+
+const B = ['hips', 'spine', 'head', 'armL', 'foreL', 'armR', 'foreR', 'legL', 'shinL', 'legR', 'shinR'], BI = Object.fromEntries(B.map((n, i) => [n, i]));
+const POS = { hips: [0, .93, 0], spine: [0, 1.06, 0], head: [0, 1.46, 0], armL: [.205, 1.385, 0], foreL: [.235, 1.12, 0], armR: [-.205, 1.385, 0], foreR: [-.235, 1.12, 0], legL: [.095, .92, 0], shinL: [.1, .5, 0], legR: [-.095, .92, 0], shinR: [-.1, .5, 0] };
+const PAR = { spine: 'hips', head: 'spine', armL: 'spine', foreL: 'armL', armR: 'spine', foreR: 'armR', legL: 'hips', shinL: 'legL', legR: 'hips', shinR: 'legR' };
+let MAT;
+
+export function humanGeo(L) {
+  const P = [], N = [], C = [], SI = [], SW = [], I = [];
+  const put = (g, color, wf, M) => {
+    if (M) g.applyMatrix4(M); const p = g.attributes.position, n = g.attributes.normal, s = P.length / 3;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), c = rgb(typeof color === 'function' ? color(x, y, z) : color), [a, b, t] = typeof wf === 'function' ? wf(y) : [BI[wf], 0, 0]; P.push(x, y, z); N.push(n.getX(i), n.getY(i), n.getZ(i)); C.push(...c); SI.push(a, b, 0, 0); SW.push(1 - t, t, 0, 0); }
+    if (g.index) for (let i = 0; i < g.index.count; i++) I.push(s + g.index.getX(i)); else for (let i = 0; i < p.count; i++) I.push(s + i);
+  };
+  const joint = (up, lo, y, r) => Y => [BI[up], BI[lo], smooth(y + r, y - r, Y) || (Y < y - r ? 1 : 0)], T = (x, y, z, sx = 1, sy = sx, sz = sx, rx = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, 0, 0)), new THREE.Vector3(sx, sy, sz));
+  const f = L.fem ? 1 : 0, sh = f ? .19 : .218, wa = f ? .125 : .15, hp = f ? .165 : .158, bulk = L.bulk || 1, open = L.jacket;
+  const W = y => { const t = smooth(.98, 1.16, y); return [BI.hips, BI.spine, t]; };
+  // 胴
+  put(loft([[.84, hp * .86, .1], [.9, hp, .118], [.99, hp * .97, .115], [1.08, wa * bulk, .102 * bulk], [1.2, wa * 1.12 * bulk, .112 * bulk], [1.31, sh * .97 * bulk, .12 * bulk], [1.385, sh * .98, .1], [1.43, sh * .6, .075], [1.455, .062, .058]], 18), (x, y, z) => y < .985 ? L.bottom : (open && z > .06 && Math.abs(x) < .05) ? L.jacket : (L.stripe && y > 1.18 && y < 1.26) ? L.stripe : L.top, W);
+  put(loft([[.965, hp * 1.02, .122], [1.0, hp * 1.0, .12]], 18), L.belt || '#2b2622', 'hips');
+  // 首と頭
+  put(loft([[1.42, .055, .055], [1.53, .05, .052]], 12), L.skin, 'head');
+  put(loft([[1.475, .03, .04, 0, .028], [1.49, .052, .066, 0, .018], [1.53, .071, .085, 0, .01], [1.58, .078, .095, 0, .002], [1.63, .08, .1, 0, -.003], [1.68, .073, .092, 0, -.005], [1.715, .05, .064, 0, -.008], [1.73, .015, .02, 0, -.01]], 18), L.skin, 'head');
+  const sp = (x, y, z, r, c, sx = 1, sy = 1, sz = 1) => put(new THREE.SphereGeometry(r, 9, 7), c, 'head', T(x, y, z, sx, sy, sz));
+  for (const s of [-1, 1]) { sp(s * .03, 1.6, .084, .0125, '#f8f6f0', 1.2, .8, .7); sp(s * .03, 1.6, .092, .0072, '#2a1a12', 1, 1, .6); put(new THREE.BoxGeometry(.03, .006, .012), L.hair, 'head', T(s * .031, 1.622, .092)); sp(s * .08, 1.59, 0, .018, L.skin, .5, 1.2, .9); }
+  sp(0, 1.572, .099, .012, L.skin, .9, 1.4, 1.1); put(new THREE.BoxGeometry(.034, .007, .01), '#a4584c', 'head', T(0, 1.532, .09)); if (L.beard) sp(0, 1.505, .06, .05, L.hair, 1.1, .6, .8);
+  // 髪・帽子
+  put(new THREE.SphereGeometry(.094, 18, 12, 0, 6.29, 0, 1.75), L.hair, 'head', T(0, 1.645, -.016, .97, 1.08, 1.12, -.28)); if (f) put(loft([[1.36, .075, .03, 0, -.075], [1.5, .088, .05, 0, -.062], [1.66, .085, .07, 0, -.04]], 12), L.hair, 'head'); if (L.bun) sp(0, 1.74, -.05, .045, L.hair);
+  if (L.cap) { put(loft([[1.665, .097, .112, 0, -.008], [1.72, .102, .118, 0, -.01], [1.752, .06, .07, 0, -.012]], 16), L.cap, 'head'); put(loft([[1.668, .08, .075, 0, .078], [1.678, .076, .07, 0, .076]], 12), L.brim || L.cap, 'head'); if (L.badge) sp(0, 1.705, .11, .016, '#e8c04a', 1, 1, .5); }
+  // 腕・脚
+  for (const [s, k] of [[1, 'L'], [-1, 'R']]) {
+    const ax = s * .195, lx = s * .097;
+    put(loft([[1.42, .03, .035, ax * .93], [1.4, .056, .062, ax], [1.33, .058, .062, s * .208], [1.22, .047, .05, s * .226], [1.12, .042, .044, s * .235], [1.02, .042, .042, s * .24], [.92, .032, .034, s * .243]], 12), (x, y) => L.short && y < 1.24 ? L.skin : L.top, joint('arm' + k, 'fore' + k, 1.12, .06));
+    put(loft([[.925, .024, .028, s * .243], [.88, .022, .042, s * .244, .004], [.83, .02, .038, s * .24, .008], [.79, .012, .02, s * .236, .01]], 10), L.glove || L.skin, 'fore' + k);
+    if (L.skirt) put(loft([[.94, .085, .1, lx], [.72, .07, .075, lx], [.52, .05, .056, lx], [.38, .047, .054, lx], [.09, .032, .036, lx]], 12), (x, y) => L.tights || L.skin, joint('leg' + k, 'shin' + k, .5, .07));
+    else put(loft([[.95, .078, .1, lx * .92], [.84, .088, .1, lx], [.7, .075, .082, lx], [.52, .057, .064, lx], [.38, .058, .066, lx, -.006], [.22, .05, .056, lx, -.004], [.09, .05, .058, lx]], 12), (x, y) => L.shorts && y < .56 ? L.skin : L.bottom, joint('leg' + k, 'shin' + k, .5, .07));
+    put(loft([[0, .042, .125, lx, .045], [.035, .046, .13, lx, .045], [.075, .042, .095, lx, .025], [.12, .038, .048, lx, -.005]], 12), (x, y) => y < .02 ? '#e9e6df' : L.shoes, 'shin' + k);
+  }
+  if (L.skirt) put(loft([[.55, .2, .19], [.75, .185, .165], [.97, hp, .118]], 18, false), L.bottom, 'hips');
+  if (L.pack) put(loft([[1.05, .12, .05, 0, -.15], [1.1, .135, .07, 0, -.155], [1.32, .13, .07, 0, -.15], [1.38, .09, .04, 0, -.14]], 12), L.pack, 'spine');
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(SI, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(SW, 4)); g.setIndex(I); return g;
+}
+export class Human {
+  constructor(geo, scale = 1) {
+    MAT ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82, side: THREE.DoubleSide }); this.root = new THREE.Group(); this.root.rotation.order = 'YXZ'; const m = this.mesh = new THREE.SkinnedMesh(geo, MAT); this.b = {}; const bones = B.map(n => { const b = new THREE.Bone(); this.b[n] = b; return b; });
+    for (const n of B) { const p = POS[n], q = PAR[n] ? POS[PAR[n]] : [0, 0, 0]; this.b[n].position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]); (PAR[n] ? this.b[PAR[n]] : m).add(this.b[n]); }
+    m.updateMatrixWorld(true); m.bind(new THREE.Skeleton(bones)); m.castShadow = true; m.receiveShadow = true; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .9, 0), 1.7); m.boundingBox = new THREE.Box3(new THREE.Vector3(-1, 0, -1), new THREE.Vector3(1, 2, 1)); m.scale.setScalar(scale); this.root.add(m); this.ph = rand(6); this.t = rand(9); this.r = {}; for (const n of B) this.r[n] = [0, 0, 0];
+  }
+  pose(st, speed, dt, k = 12) {
+    this.t += dt; const R = this.r, t = this.t; for (const n of B) R[n][0] = R[n][1] = R[n][2] = 0; let hy = 0, lean = 0;
+    if (st === 'move') {
+      const run = smooth(2.4, 5.2, speed), amp = clamp(speed / 1.6, 0, 1); this.ph += dt * (speed < .1 ? 0 : 3.1 + speed * 1.55); const p = this.ph, s = Math.sin(p), c = Math.cos(p), A = amp * lerp(.48, .95, run);
+      R.legL[0] = -s * A - run * .22; R.legR[0] = s * A - run * .22; R.shinL[0] = amp * (.12 + Math.max(0, c) * lerp(.75, 1.75, run)); R.shinR[0] = amp * (.12 + Math.max(0, -c) * lerp(.75, 1.75, run));
+      R.armL[0] = s * A * .85; R.armR[0] = -s * A * .85; R.foreL[0] = R.foreR[0] = -amp * lerp(.25, 1.55, run) - .1; R.armL[2] = .07 + run * .06; R.armR[2] = -.07 - run * .06; R.spine[1] = s * .13 * amp; R.hips[1] = -s * .1 * amp; R.spine[0] = run * .2 + .02; R.head[0] = -run * .14; hy = amp * (Math.abs(c) * lerp(.025, .07, run) - .03 - run * .03);
+      if (amp < .3) { R.spine[0] += Math.sin(t * 1.7) * .015; R.armL[0] += Math.sin(t * 1.2) * .03; R.head[1] = Math.sin(t * .45) * .3 * (1 - amp * 3); }
+    } else if (st === 'air') { R.legL[0] = -.7; R.shinL[0] = 1.1; R.legR[0] = .15; R.shinR[0] = .6; R.armL[2] = 1; R.armR[2] = -1; R.foreL[0] = R.foreR[0] = -.6; }
+    else if (st === 'sit') { R.legL[0] = R.legR[0] = -1.45; R.shinL[0] = R.shinR[0] = 1.2; R.armL[0] = R.armR[0] = -.95; R.foreL[0] = R.foreR[0] = -.5; R.armL[2] = -.12; R.armR[2] = .12; R.spine[0] = -.1; hy = -.48; R.armL[0] += speed * .5; R.armR[0] -= speed * .5; }
+    else if (st === 'ride') { R.legL[0] = R.legR[0] = -1.1; R.legL[2] = .24; R.legR[2] = -.24; R.shinL[0] = R.shinR[0] = 1.55; R.armL[0] = R.armR[0] = -1.15; R.foreL[0] = R.foreR[0] = -.25; R.armL[2] = .12; R.armR[2] = -.12; R.spine[0] = .42; R.head[0] = -.32; hy = -.12 - .35; }
+    else if (st === 'chute') { R.armL[2] = 2.7; R.armR[2] = -2.7; R.legL[0] = -.3 + Math.sin(t * 2) * .15; R.legR[0] = -.1 - Math.sin(t * 2) * .15; R.shinL[0] = R.shinR[0] = .5; }
+    else if (st === 'dive') { R.armL[2] = 1.3; R.armR[2] = -1.3; R.foreL[0] = R.foreR[0] = -.9; R.legL[0] = R.legR[0] = .4; R.shinL[0] = R.shinR[0] = .8; lean = 1.35; }
+    else if (st === 'swim') { const s = Math.sin(t * 5); lean = 1.2; R.armL[0] = -2.2 + s; R.armR[0] = -2.2 - s; R.legL[0] = s * .4; R.legR[0] = -s * .4; R.head[0] = -.8; }
+    else if (st === 'steal') { R.spine[0] = .35; R.armR[0] = -1.2 + Math.sin(t * 9) * .12; R.foreR[0] = -.4; R.armL[0] = -.9 + Math.sin(t * 7) * .12; R.foreL[0] = -.8; R.legL[0] = -.35; R.shinL[0] = .7; R.legR[0] = -.1; R.shinR[0] = .5; hy = -.09; }
+    else if (st === 'hands') { R.armL[2] = 2.4; R.armR[2] = -2.4; R.foreL[2] = .5; R.foreR[2] = -.5; R.head[0] = .1; R.armL[0] = Math.sin(t * 14) * .05; }
+    else if (st === 'fall') { const s = Math.sin(t * 11); R.armL[2] = 1.6 + s * .5; R.armR[2] = -1.6 + s * .5; R.legL[0] = -.5 + s * .4; R.legR[0] = -.2 - s * .4; R.shinL[0] = R.shinR[0] = .7; }
+    else if (st === 'lie') { R.armL[2] = 1.1; R.armR[2] = -1.3; R.legL[2] = .25; R.legR[2] = -.2; R.shinR[0] = .5; }
+    else if (st === 'angry') { R.armR[0] = -2.3 + Math.sin(t * 13) * .35; R.foreR[0] = -1; R.armL[2] = .5; R.foreL[0] = -1.3; R.foreL[2] = -.6; R.spine[0] = .1; R.head[1] = Math.sin(t * 6) * .12; }
+    else if (st === 'grab') { R.armL[0] = R.armR[0] = -1.35; R.foreL[0] = R.foreR[0] = -.3; R.spine[0] = .25; const s = Math.sin(t * 9) * .3; R.legL[0] = s; R.legR[0] = -s; R.shinL[0] = R.shinR[0] = .3; }
+    if (this.aim) { const a = this.aim; R.armR[0] = -1.55 - a.p - R.spine[0]; R.armR[2] = .1; R.foreR[0] = -.02; R.armR[1] = 0; R.spine[1] = 0; R.hips[1] = 0; R.head[0] = -a.p * .5; R.head[1] = 0; if (a.two) { R.armL[0] = -1.4 - a.p - R.spine[0]; R.armL[2] = -.62; R.foreL[0] = -.25; } k = 22; } if (this.punching) { R.armR[0] = -1.5; R.foreR[0] = -.05; R.armL[0] = -.9; R.foreL[0] = -1.9; R.spine[1] = .5; k = 30; }
+    const e = 1 - Math.exp(-k * dt); for (const n of B) { const b = this.b[n].rotation, q = R[n]; b.x += (q[0] - b.x) * e; b.y += (q[1] - b.y) * e; b.z += (q[2] - b.z) * e; }
+    this.b.hips.position.y += (.93 + hy - this.b.hips.position.y) * e; this.lean = damp(this.lean || 0, lean, 8, dt);
+  }
+}
+const skins = ['#e8b996', '#d9a47e', '#f0c8a8', '#c98f68', '#a87048'], hairs = ['#17120f', '#2b1c14', '#4a2f1d', '#7a5230', '#8d8d8d'];
+const tops = ['#e9e4d8', '#2f5d8a', '#b8432f', '#394b3d', '#e0a92e', '#7a5c8e', '#23262b', '#c98a9a', '#5f8f8a', '#d9693a'], bots = ['#2b3547', '#3b3a38', '#7a6a50', '#1f2226', '#55606a', '#8d7f68'];
+const rl = () => { const fem = Math.random() < .5; return { fem, skin: pick(skins), hair: pick(hairs), top: pick(tops), bottom: pick(bots), shoes: pick(['#e9e6df', '#2a2523', '#7a4a2c', '#b8432f']), short: Math.random() < .45, skirt: fem && Math.random() < .45, shorts: !fem && Math.random() < .2, jacket: Math.random() < .3 ? '#f2eee4' : 0, stripe: Math.random() < .2 ? pick(tops) : 0, bulk: rand(.92, fem ? 1.05 : 1.3), pack: Math.random() < .25 ? pick(tops) : 0, cap: Math.random() < .14 ? pick(tops) : 0, bun: fem && Math.random() < .3 }; };
+let GEO = null;
+export function looks() {
+  return GEO ||= { peds: Array.from({ length: 18 }, () => humanGeo(rl())), hero: humanGeo({ skin: '#dba680', hair: '#1b1412', top: '#e2672d', bottom: '#2a3346', shoes: '#f1ede2', jacket: '#f3eee0', pack: '#1f7268', bulk: 1.03 }), cop: humanGeo({ skin: '#dfae88', hair: '#17120f', top: '#8fb3d4', bottom: '#1f2a44', shoes: '#15151a', cap: '#1f2a44', brim: '#101420', badge: 1, short: 1, belt: '#111', bulk: 1.1 }), clerk: humanGeo({ skin: '#e8b996', hair: '#2b1c14', top: '#0d7a6b', stripe: '#f08a24', bottom: '#2b2b2e', shoes: '#222' }), genzo: humanGeo({ skin: '#c98f68', hair: '#c9c9c9', top: '#3f5a78', bottom: '#3f5a78', shoes: '#2a2523', bulk: 1.35, beard: 1, cap: '#a8513a' }), pilot: humanGeo({ skin: '#dfae88', hair: '#2b1c14', top: '#f4f4f2', bottom: '#1d2436', shoes: '#111', cap: '#1d2436', badge: 1 }) };
+}
+const HURT = ['いたた…', '保険おりるかな', 'どこ見て運転してるの！', 'おニューの服が！', '腰が…', 'ナンバー覚えたぞ！', '今日の占い最下位だった…'], SCARE = ['うわっ！', 'なになに!?', '逃げろー！', 'ひえぇ！', '警察！警察！'], CHAT = ['今日の夕日、最高だな', '晩ごはん何にしよ', 'ナギマートの唐揚げ食べたい', '終電なくなっちゃう', '最近、車の盗難が多いって', '猫、見なかった？'];
+
+export class Peds {
+  constructor(n) { this.list = []; for (let i = 0; i < n; i++) { const h = new Human(pick(looks().peds), rand(.93, 1.05)); game.scene.add(h.root); this.list.push({ h, x: 0, y: 0, z: 0, hd: 0, st: 'off', v: rand(1.1, 1.7), sp: 0, t: 0, vx: 0, vy: 0, vz: 0, robbed: 0 }); } this.k = 0; }
+  corner(p, c) { const s = [[1, 1], [-1, 1], [-1, -1], [1, -1]][c]; return { x: blockX(p.i) + s[0] * (31 + p.o), z: blockZ(p.j) + s[1] * (31 + p.o) }; }
+  spawn(p, near, far) {
+    const a = rand(6.28), r = rand(near, far), x = game.player.x + Math.cos(a) * r, z = game.player.z + Math.sin(a) * r, i = Math.round((x + 280) / 80), j = Math.round((z + 200) / 80); if (!isBlock(i, j)) { p.h.root.visible = false; p.st = 'off'; return; }
+    p.i = i; p.j = j; p.o = rand(-1.7, .8); p.c = Math.floor(rand(4)); const A = this.corner(p, p.c), n = (p.c + 1) % 4, Bc = this.corner(p, n), t = Math.random(); p.x = lerp(A.x, Bc.x, t); p.z = lerp(A.z, Bc.z, t); p.c = n; p.tx = Bc.x; p.tz = Bc.z; if (Math.hypot(p.x - game.player.x, p.z - game.player.z) < near * .8) { p.st = 'off'; return; } p.y = G; p.st = 'walk'; p.hp = 60; p.robbed = 0; p.h.root.rotation.x = p.h.root.rotation.z = 0; p.h.mesh.geometry = pick(looks().peds);
+  }
+  say(p, s, t = 2.6) { game.ui.bubble(p, s, t); }
+  scare(x, z, r = 22) { for (const p of this.list) if ((p.st === 'walk' || p.st === 'stand') && Math.hypot(p.x - x, p.z - z) < r) { p.st = 'flee'; p.t = rand(5, 8); p.hd = Math.atan2(p.x - x, p.z - z) + rand(-.4, .4); if (Math.random() < .35) this.say(p, pick(SCARE), 1.8); } }
+  hit(p, vx, vz) { if (p.st === 'ko' || p.st === 'fall' || p.st === 'lie') return; const s = Math.hypot(vx, vz); p.st = 'fall'; p.vx = vx * .75 + rand(-1, 1); p.vz = vz * .75 + rand(-1, 1); p.vy = clamp(2.5 + s * .28, 3, 9); p.spin = rand(4, 8); game.sfx.bonk(); game.fx.puff(p.x, p.y + 1, p.z, 5, '#fff'); this.say(p, 'あーれー！', 1.2); }
+  revive(p) { p.hp = 60; }
+  witness(x, z, r) { return this.list.some(p => p.st === 'walk' && Math.hypot(p.x - x, p.z - z) < r); }
+  update(dt) {
+    const P = game.player, W = game.world;
+    for (const p of this.list) {
+      const d = p.st === 'off' ? 1e9 : Math.hypot(p.x - P.x, p.z - P.z); if (d > 125) { this.spawn(p, p.st === 'off' && this.k < 60 ? 12 : 62, 115); this.k++; if (p.st === 'off') { p.h.root.visible = false; continue; } }
+      let pose = 'move', sp = 0; p.t -= dt;
+      if (p.st === 'walk') {
+        const dx = p.tx - p.x, dz = p.tz - p.z, l = Math.hypot(dx, dz);
+        if (l < .5) {
+          if (p.cross) { p.cross = 0; } const s = [[1, 1], [-1, 1], [-1, -1], [1, -1]][p.c]; let done = false;
+          if (Math.random() < .4 && !p.waited) { const ax = Math.random() < .5; const i = p.i + (ax ? s[0] : 0), j = p.j + (ax ? 0 : s[1]); if (isBlock(i, j)) { p.want = { i, j, ax, c: ax ? [1, 0, 3, 2][p.c] : [3, 2, 1, 0][p.c] }; p.st = 'stand'; p.t = 14; done = true; } }
+          if (!done) { p.waited = 0; p.c = (p.c + (p.rev ? 3 : 1)) % 4; const q = this.corner(p, p.c); p.tx = q.x; p.tz = q.z; }
+        } else { p.hd += clamp(angDiff(p.hd, Math.atan2(dx, dz)), -5 * dt, 5 * dt); sp = p.v; }
+        if (d < 3 && Math.random() < dt * .12) this.say(p, pick(CHAT)); if (game.vehicles.danger(p.x, p.z)) { p.st = 'flee'; p.t = 1.6; p.hd = game.vehicles.dodge; }
+      } else if (p.st === 'stand') { // 信号待ち
+        if (p.want) { const g = p.want.ax ? W.sx === 'g' && W.sigT < 4 : W.sz === 'g' && W.sigT < 16; if (g || p.t < 0) { if (g) { p.i = p.want.i; p.j = p.want.j; p.c = p.want.c; } const q = this.corner(p, p.c); p.tx = q.x; p.tz = q.z; p.st = 'walk'; p.waited = 1; p.want = 0; } } else if (p.t < 0) p.st = 'walk';
+      } else if (p.st === 'flee') { sp = 4.8; if (p.t < 0) { p.st = 'walk'; p.i = p.x < -480 ? clamp(Math.round((p.x + 280) / 80), -10, -5) : clamp(Math.round((p.x + 280) / 80), 0, 7); p.j = clamp(Math.round((p.z + 200) / 80), 0, 5); let b = 1e9; for (let c = 0; c < 4; c++) { const q = this.corner(p, c), e = Math.hypot(q.x - p.x, q.z - p.z); if (e < b) { b = e; p.c = c; p.tx = q.x; p.tz = q.z; } } p.want = 0; } }
+      else if (p.st === 'fall') { pose = 'fall'; p.vy -= 15 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; W.col.push(p, .3, p.y, p.y + 1); p.h.root.rotation.x -= p.spin * dt; const g = W.ground(p.x, p.z); if (p.y < g) { p.y = g; if (p.vy < -4) { p.vy *= -.32; p.vx *= .5; p.vz *= .5; } else { p.st = 'lie'; p.t = rand(1.6, 2.8); } } }
+      else if (p.st === 'lie') { pose = 'lie'; p.h.root.rotation.x = damp(angDiff(0, p.h.root.rotation.x), -1.5, 14, dt); if (p.t < 0) { p.st = 'angry'; p.t = 2.6; this.say(p, pick(HURT)); } }
+      else if (p.st === 'angry') { pose = 'angry'; p.h.root.rotation.x = damp(p.h.root.rotation.x, 0, 6, dt); p.hd += angDiff(p.hd, Math.atan2(P.x - p.x, P.z - p.z)) * dt * 5; if (p.t < 0) { p.st = 'flee'; p.t = .1; } }
+      else if (p.st === 'ko') { pose = 'lie'; p.h.root.rotation.x = damp(angDiff(0, p.h.root.rotation.x), -1.5, 7, dt); if (p.t < 0) { p.st = 'off'; p.h.root.visible = false; this.spawn(p, 60, 110); continue; } }
+      if (sp) { p.x += Math.sin(p.hd) * sp * dt; p.z += Math.cos(p.hd) * sp * dt; if (p.st === 'flee' && d < 60) { const h = W.col.push(p, .3, p.y + .1, p.y + 1.6); if (h) p.hd = Math.atan2(h.x, h.z) + rand(-1, 1); } }
+      if (p.st !== 'fall') { const g = W.ground(p.x, p.z); p.y = damp(p.y, Math.max(g, SEA - .9), 14, dt); }
+      p.sp = sp; const r = p.h.root; r.visible = d < 120 || p.st === 'off'; r.position.set(p.x, p.st === 'lie' || p.st === 'ko' ? p.y + .12 : p.y, p.z); r.rotation.y = p.hd; if (d < 80) p.h.pose(pose, sp, dt);
+    }
+  }
+}
