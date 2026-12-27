@@ -2,9 +2,15 @@
 import sys,os,re,shutil,json,hashlib
 here=os.path.dirname(os.path.abspath(__file__));root=os.path.dirname(here);site,out=root+'/src',root+'/docs';three=os.path.abspath(sys.argv[1] if len(sys.argv)>1 else root+'/node_modules/three');URL='https://pushups-forever.github.io/shiokaze'
 assert os.path.isdir(three),'three がありません。npm install を先に実行してください'
-shutil.rmtree(out,ignore_errors=True);os.makedirs(out)
-for n in ('js','style.css'): (shutil.copytree if n=='js' else shutil.copy)(f'{site}/{n}',f'{out}/{n}')
-shutil.copytree(here+'/icons',out+'/icons');shutil.copy(here+'/og.jpg',out);shutil.copy(here+'/pwa.js',out+'/js/pwa.js')
+# ゲームのファイルは版ごとの名前のフォルダに入れる。新旧のファイルが混ざらない
+VH=hashlib.sha256()
+for d,_,n in sorted(os.walk(site)):
+    for f in sorted(n): VH.update(f.encode()+open(d+'/'+f,'rb').read())
+for f in ('pwa.js','sw.js','build.py'): VH.update(open(here+'/'+f,'rb').read())
+VER=VH.hexdigest()[:10];G='g-'+VER
+shutil.rmtree(out,ignore_errors=True);os.makedirs(out+'/'+G)
+for n in ('js','style.css'): (shutil.copytree if n=='js' else shutil.copy)(f'{site}/{n}',f'{out}/{G}/{n}')
+shutil.copytree(here+'/icons',out+'/icons');shutil.copy(here+'/og.jpg',out);shutil.copy(here+'/pwa.js',out+'/'+G+'/js/pwa.js')
 os.makedirs(out+'/vendor/build')
 for n in ('three.module.js','three.core.js'): shutil.copy(f'{three}/build/{n}',out+'/vendor/build')
 shutil.copy(three+'/LICENSE',out+'/vendor/LICENSE')
@@ -24,12 +30,13 @@ head=f'''<meta name="description" content="{D}"><meta name="theme-color" content
 <meta property="og:type" content="website"><meta property="og:title" content="{T}"><meta property="og:description" content="{D}"><meta property="og:url" content="{URL}/"><meta property="og:image" content="{URL}/og.jpg"><meta property="og:locale" content="ja_JP"><meta name="twitter:card" content="summary_large_image">
 '''
 assert h.count('</head>')==1 and h.count('</body>')==1
-h=re.sub(r'<meta name="claude:search"[^>]*>\n','',h).replace('</head>',head+'</head>').replace('</body>','<script type="module" src="js/pwa.js"></script>\n</body>');open(out+'/index.html','w').write(h)
+h=re.sub(r'<meta name="claude:search"[^>]*>\n','',h).replace('</head>',head+'</head>').replace('</body>','<script type="module" src="js/pwa.js"></script>\n</body>')
+h,n=re.subn(r'(src|href)="(js/|style\.css)',rf'\1="{G}/\2',h);assert n==4,n
+open(out+'/index.html','w').write(h)
 ic=lambda n,z,p:{'src':f'icons/{n}-{z}.png','sizes':f'{z}x{z}','type':'image/png','purpose':p}
 json.dump({'id':'/shiokaze/','name':T,'short_name':'シオカゼ','description':D,'lang':'ja','start_url':'./','scope':'./','display':'fullscreen','display_override':['fullscreen','standalone'],'orientation':'landscape','background_color':'#143d3a','theme_color':'#143d3a','categories':['games'],'icons':[ic('icon',192,'any'),ic('icon',512,'any'),ic('maskable',192,'maskable'),ic('maskable',512,'maskable')]},open(out+'/manifest.webmanifest','w'),ensure_ascii=False)
-fs=sorted(os.path.relpath(os.path.join(d,f),out) for d,_,n in os.walk(out) for f in n);H=hashlib.sha256()
-sw=open(here+'/sw.js').read();H.update(sw.encode())
-for f in fs: H.update(f.encode()+open(f'{out}/{f}','rb').read())
+fs=sorted(os.path.relpath(os.path.join(d,f),out) for d,_,n in os.walk(out) for f in n)
+sw=open(here+'/sw.js').read()
 L=['./']+[f for f in fs if f not in('index.html','og.jpg','vendor/LICENSE')]
-open(out+'/sw.js','w').write(sw.replace('__VER__',H.hexdigest()[:10]).replace('__FILES__',json.dumps(L)))
-open(out+'/.nojekyll','w').close();print(H.hexdigest()[:10],len(L),'files')
+open(out+'/sw.js','w').write(sw.replace('__VER__',VER).replace('__FILES__',json.dumps(L)))
+open(out+'/.nojekyll','w').close();print(VER,len(L),'files')

@@ -1,9 +1,9 @@
 // ホーム画面への追加、オフライン、友達への共有（公開版だけで使う）
 const $ = id => document.getElementById(id), nav = navigator, app = nav.standalone || ['fullscreen', 'standalone'].some(m => matchMedia(`(display-mode:${m})`).matches), ios = /iPhone|iPad|iPod/.test(nav.userAgent) || nav.platform === 'MacIntel' && nav.maxTouchPoints > 1;
 if ('serviceWorker' in nav) {
-  const had = !!nav.serviceWorker.controller; let done = 0;
-  // 新しい版が届いたら、まだ遊び始めていないときだけ読み直す
-  nav.serviceWorker.addEventListener('controllerchange', () => { if (had && !done && !document.body.classList.contains('playing')) { done = 1; location.reload(); } });
+  const ver = import.meta.url.match(/g-([0-9a-f]+)/)?.[1]; let done = 0;
+  // 保存してあった古い版で開いていたら、新しい版が届いたときに読み直す（遊び始めていたらしない）
+  nav.serviceWorker.addEventListener('controllerchange', async () => { const k = (await caches.keys()).filter(n => /^shiokaze-[0-9a-f]+$/.test(n)); if (!done && k.length && !k.includes('shiokaze-' + ver) && !document.body.classList.contains('playing')) { done = 1; location.reload(); } });
   addEventListener('load', () => nav.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => { }));
 }
 const btn = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; $('more').append(b); return b; };

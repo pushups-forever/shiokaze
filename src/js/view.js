@@ -1,7 +1,7 @@
 // 画面の向き。スマホを縦に持っていても、ゲーム全体を90度まわして横画面で見せる
 // 端末が横になったら、まわすのをやめて普通に表示する。w, h はゲームから見た画面の大きさ
 {
-  const root = document.documentElement, coarse = matchMedia('(pointer:coarse)');
+  const root = document.documentElement, coarse = { matches: matchMedia('(pointer:coarse)').matches || /Android|iPhone|iPad|iPod|Mobile/.test(navigator.userAgent) };
   const view = window.view = {
     w: innerWidth, h: innerHeight, rot: false,
     fit() {
