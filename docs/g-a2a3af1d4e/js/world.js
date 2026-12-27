@@ -428,7 +428,7 @@ export class World {
     // 海
     const nt = canvasTex(256, 256, (g) => { const im = g.createImageData(256, 256), H = new Float32Array(65536); for (let k = 0; k < 40; k++) { const fx = Math.round(rand(-9, 9)), fy = Math.round(rand(-9, 9)), a = 1 / (1 + Math.hypot(fx, fy)), ph = rand(6.28); for (let i = 0; i < 65536; i++) H[i] += a * Math.sin(((i & 255) * fx + (i >> 8) * fy) / 256 * 6.283 + ph); } for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const i = y * 256 + x, dx = H[y * 256 + (x + 1 & 255)] - H[i], dy = H[(y + 1 & 255) * 256 + x] - H[i]; im.data.set([128 - dx * 260, 128 - dy * 260, 230, 255], i * 4); } g.putImageData(im, 0, 0); }, { srgb: false }); nt.repeat.set(420, 420); this.waveTex = nt;
     this.waterMat = new THREE.MeshStandardMaterial({ color: '#1d5f6e', roughness: .12, metalness: .1, normalMap: nt, normalScale: new THREE.Vector2(.55, .55), transparent: true, opacity: .9 });
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(12000, 12000).rotateX(-Math.PI / 2), this.waterMat); sea.position.y = SEA; sea.receiveShadow = true; G0.add(sea); this.sea = sea;
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(12000, 12000).rotateX(-Math.PI / 2), this.waterMat); sea.position.y = SEA;  G0.add(sea); this.sea = sea;
     G0.updateMatrixWorld(true); this.phase = 0; this.sigT = 0; this.homeLight.castShadow = false;
   }
   // 街灯や小物は、主人公のまわりの物だけを並べる

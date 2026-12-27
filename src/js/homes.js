@@ -84,7 +84,7 @@ export class Homes {
   }
   guide(id) { const h = HOMES.find(q => q.id === id); this.nav = id; game.ui.toast(`${h.short}まで案内する。むらさきの「家」が目印`, 'good'); }
   // 案内中の家か、近くにある自分の家
-  pin() { const P = game.player; if (this.nav) return { id: this.nav, ...this.at(this.nav) }; let r = null, m = 170; for (const h of this.mine()) { const q = this.at(h.id), d = Math.hypot(q.x - P.x, q.z - P.z) + Math.abs(q.y - P.y); if (d < m && d > 9) { m = d; r = { id: h.id, ...q }; } } return r; }
+  pin() { const P = game.player; if (this.nav) return { id: this.nav, ...this.at(this.nav) }; let r = null, m = 170; for (const h of this.mine()) { const l = game.world.lots.find(q => q.id === h.id); if (l && Math.abs(P.x - l.x) < l.w / 2 && Math.abs(P.z - l.z) < l.d / 2) continue; const q = this.at(h.id), d = Math.hypot(q.x - P.x, q.z - P.z) + Math.abs(q.y - P.y); if (d < m && d > 9) { m = d; r = { id: h.id, ...q }; } } return r; }
   buy(id) {
     const h = HOMES.find(q => q.id === id), P = game.player; if (this.has(id)) return; if (game.money < h.price) { game.sfx.bad(); return game.ui.toast(`あと${yen(h.price - game.money)}足りない`, 'bad'); }
     game.money -= h.price; game.sfx.cash(); this.own.add(id); this.last = id; game.ui.closeShop(); const l = game.world.lots.find(q => q.id === id); game.ui.title(h.name, 'ご購入ありがとうございます！'); game.sfx.fanfare();

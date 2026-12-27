@@ -9,7 +9,7 @@ for d,_,n in sorted(os.walk(site)):
 for f in ('pwa.js','sw.js','build.py'): VH.update(open(here+'/'+f,'rb').read())
 VER=VH.hexdigest()[:10];G='g-'+VER
 shutil.rmtree(out,ignore_errors=True);os.makedirs(out+'/'+G)
-for n in ('js','style.css'): (shutil.copytree if n=='js' else shutil.copy)(f'{site}/{n}',f'{out}/{G}/{n}')
+for n in ('js','style.css','title.jpg'): (shutil.copytree if n=='js' else shutil.copy)(f'{site}/{n}',f'{out}/{G}/{n}')
 shutil.copytree(here+'/icons',out+'/icons');shutil.copy(here+'/og.jpg',out);shutil.copy(here+'/pwa.js',out+'/'+G+'/js/pwa.js')
 os.makedirs(out+'/vendor/build')
 for n in ('three.module.js','three.core.js'): shutil.copy(f'{three}/build/{n}',out+'/vendor/build')

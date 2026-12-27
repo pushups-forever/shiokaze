@@ -19,7 +19,7 @@
   <div id="bl"><canvas id="mini" width="380" height="380" aria-label="ミニマップ。押すと大きな地図"></canvas><div class="bar"><b id="hp"></b></div><div class="bar s"><b id="sta"></b></div></div>
   <div id="speedo" hidden><div><span id="spd">0</span><small>km/h</small></div><p id="vname"></p><p id="alt"></p></div>
   <div id="prompt" hidden><kbd>E</kbd><span id="ptext"></span></div>
-  <div id="tip" hidden></div><div id="toasts" aria-live="polite"></div>
+  <div id="tip" hidden></div><div id="ghost"><i></i></div><div id="teach" hidden><kbd id="teachk"></kbd><span id="teacht"></span></div><div id="toasts" aria-live="polite"></div>
   <div id="grab" hidden>つかまる！ ジャンプ連打でふりほどけ<div class="thin"><b id="grabbar"></b></div></div>
   <div id="dialog" hidden><b id="who"></b><p id="line"></p></div>
   <div id="mg" hidden><b id="mgt"></b><div id="track"><i id="zone"></i><i id="needle"></i></div><div id="mgf"><span id="pips"></span><span>色のところで <kbd>E</kbd><em>タップ</em></span></div></div>
@@ -34,8 +34,10 @@
 <div class="panel" id="pause" hidden><section><h2>ひとやすみ</h2><button id="resume" class="main">つづける</button><button id="quality">画質</button><button id="mute">音：オン</button><button id="retryhome">家の前に戻る</button>
   <dl><dt>歩く・運転</dt><dd>WASD / 矢印</dd><dt>アクション</dt><dd>E</dd><dt>うつ・なぐる</dt><dd>左クリック / G</dd><dt>ねらう</dt><dd>右クリック</dd><dt>武器をかえる・リロード</dt><dd>1〜6・R</dd><dt>走る</dt><dd>Shift</dd><dt>ジャンプ</dt><dd>Space</dd><dt>ドリフト</dt><dd>曲がり続ける（Spaceですぐ）</dd><dt>飛行機・ヘリの上昇・下降</dt><dd>Space・Shift</dd><dt>視点きりかえ</dt><dd>C</dd><dt>ラジオ・クラクション</dt><dd>R・H</dd><dt>地図</dt><dd>M</dd></dl></section></div>
 <div class="panel" id="ending" hidden><section><h2>おしまい、でも自由</h2><p>家賃は払った。軽トラの件は内緒。潮風市はまだまだ遊べます。</p><p id="stats"></p><button id="endclose" class="main">街にもどる</button></section></div>
-<div id="titles"><div id="tt"><h1>シオカゼ<br>大逃走</h1><p>家賃は10か月分たまってる。盗んで、撃って、海も空も逃げきれ。</p>
+<div id="dip"></div>
+<div id="cine"><i></i><div id="cap"><b id="capw"></b><span id="capt"></span></div><i></i><button id="skip">スキップ</button></div>
+<div id="titles"><div id="tt"><h1><span>シオカゼ</span><span>大逃走</span></h1><p>家賃は10か月分たまってる。盗んで、とばして、逃げきれ。</p>
   <div id="loading"><div class="thin"><b id="bar"></b></div><span id="loadt">準備しています</span></div>
-  <div id="menu" hidden><button id="cont" class="main" hidden></button><button id="start" class="main">はじめから</button></div><div id="more"></div></div></div>
+  <div id="menu" hidden><button id="cont" class="main" hidden>つづきから<small id="contd"></small></button><button id="start" class="main">はじめから</button></div><div id="more"></div></div></div>
 <script type="module" src="js/main.js"></script>
 </body></html>
