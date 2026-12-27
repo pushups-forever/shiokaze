@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { loft, clamp, lerp, damp, smooth, angDiff, rand, pick, dist2, rgb } from './util.js';
 import { game } from './state.js';
 import { blockX, blockZ, G, SEA } from './world.js';
-import { isBlock, CITIES } from './grid.js';
+import { isBlock, CITIES, cityAt } from './grid.js';
 
 const B = ['hips', 'spine', 'head', 'armL', 'foreL', 'armR', 'foreR', 'legL', 'shinL', 'legR', 'shinR'], BI = Object.fromEntries(B.map((n, i) => [n, i]));
 const POS = { hips: [0, .93, 0], spine: [0, 1.06, 0], head: [0, 1.46, 0], armL: [.205, 1.385, 0], foreL: [.235, 1.12, 0], armR: [-.205, 1.385, 0], foreR: [-.235, 1.12, 0], legL: [.095, .92, 0], shinL: [.1, .5, 0], legR: [-.095, .92, 0], shinR: [-.1, .5, 0] };
@@ -114,7 +114,7 @@ export class Peds {
         if (d < 3 && Math.random() < dt * .12) this.say(p, pick(CHAT)); if (game.vehicles.danger(p.x, p.z)) { p.st = 'flee'; p.t = 1.6; p.hd = game.vehicles.dodge; }
       } else if (p.st === 'stand') { // 信号待ち
         if (p.want) { const g = p.want.ax ? W.sx === 'g' && W.sigT < 4 : W.sz === 'g' && W.sigT < 16; if (g || p.t < 0) { if (g) { p.i = p.want.i; p.j = p.want.j; p.c = p.want.c; } const q = this.corner(p, p.c); p.tx = q.x; p.tz = q.z; p.st = 'walk'; p.waited = 1; p.want = 0; } } else if (p.t < 0) p.st = 'walk';
-      } else if (p.st === 'flee') { sp = 4.8; if (p.t < 0) { p.st = 'walk'; const C = p.z > 840 ? CITIES[2] : p.x < -480 ? CITIES[1] : CITIES[0]; p.i = clamp(Math.round((p.x + 280) / 80), C.i0, C.i1 - 1); p.j = clamp(Math.round((p.z + 200) / 80), C.j0, C.j1 - 1); let b = 1e9; for (let c = 0; c < 4; c++) { const q = this.corner(p, c), e = Math.hypot(q.x - p.x, q.z - p.z); if (e < b) { b = e; p.c = c; p.tx = q.x; p.tz = q.z; } } p.want = 0; } }
+      } else if (p.st === 'flee') { sp = 4.8; if (p.t < 0) { p.st = 'walk'; const C = cityAt(p.x, p.z, 90) || CITIES[0]; p.i = clamp(Math.round((p.x + 280) / 80), C.i0, C.i1 - 1); p.j = clamp(Math.round((p.z + 200) / 80), C.j0, C.j1 - 1); let b = 1e9; for (let c = 0; c < 4; c++) { const q = this.corner(p, c), e = Math.hypot(q.x - p.x, q.z - p.z); if (e < b) { b = e; p.c = c; p.tx = q.x; p.tz = q.z; } } p.want = 0; } }
       else if (p.st === 'fall') { pose = 'fall'; p.vy -= 15 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; W.col.push(p, .3, p.y, p.y + 1); p.h.root.rotation.x -= p.spin * dt; const g = W.ground(p.x, p.z); if (p.y < g) { p.y = g; if (p.vy < -4) { p.vy *= -.32; p.vx *= .5; p.vz *= .5; } else { p.st = 'lie'; p.t = rand(1.6, 2.8); } } }
       else if (p.st === 'lie') { pose = 'lie'; p.h.root.rotation.x = damp(angDiff(0, p.h.root.rotation.x), -1.5, 14, dt); if (p.t < 0) { p.st = 'angry'; p.t = 2.6; this.say(p, pick(HURT)); } }
       else if (p.st === 'angry') { pose = 'angry'; p.h.root.rotation.x = damp(p.h.root.rotation.x, 0, 6, dt); p.hd += angDiff(p.hd, Math.atan2(P.x - p.x, P.z - p.z)) * dt * 5; if (p.t < 0) { p.st = 'flee'; p.t = .1; } }

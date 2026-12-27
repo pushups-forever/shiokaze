@@ -8,7 +8,7 @@ import { FLOORS } from './skytower.js';
 export const HOMES = [
   { id: 'cottage', short: 'コテージ', name: '赤い屋根のコテージ', sub: '潮風市・実家のとなり。ベッドと弾の補充つき', price: 1500000 },
   { id: 'modern', short: 'モダンハウス', name: '屋上テラスのモダンハウス', sub: '潮風市。2階建て、隠れられるガレージつき', price: 6000000 },
-  { id: 'sky', short: 'タワマンの部屋', name: 'タワマン最上階の部屋', sub: 'スカイタワー星浜 32階。街ぜんぶが見える', price: 12000000 },
+  { id: 'sky', short: 'タワマンの部屋', name: 'タワマン最上階の部屋', sub: 'スカイタワー星浜 ' + FLOORS + '階。街ぜんぶが見える', price: 12000000 },
   { id: 'villa', short: 'プールヴィラ', name: '椰子ノ島プールヴィラ', sub: '南の島。船かヘリで行こう', price: 16000000 },
   { id: 'mansion', short: '大豪邸', name: 'プール付き大豪邸', sub: '潮風市。大きなプール、2階建て、スーパーカー1台つき', price: 20000000 },
   { id: 'palace', short: 'オーシャンパレス', name: '星浜オーシャンパレス', sub: '星浜市。黒い大豪邸。最高級車1台つき', price: 35000000 },
@@ -79,8 +79,8 @@ export class Homes {
   at(id) {
     const P = game.player, W = game.world; if (id !== 'sky') { const l = W.lots.find(q => q.id === id); return { x: l.x, z: l.z + l.d / 2 + 1, y: G, end: 1, say: '' }; }
     const T = W.sky, S = W.lifts.find(l => l.n === FLOORS).stops, bed = W.places.find(p => p.kind === 'bed' && p.home === 'sky'), d = Math.hypot(P.x - T.x, P.z - T.z);
-    if (d < 40 && Math.abs(P.y - bed.y) < 2) return { x: bed.x, z: bed.z, y: bed.y, end: 1, say: 'この奥の部屋' }; if (d < 40 && P.y > 3) { const s = S.reduce((a, b) => Math.abs(b.y - P.y) < Math.abs(a.y - P.y) ? b : a); return { x: s.x, z: s.z, y: s.y, say: 'エレベーターで32階へ' }; }
-    return Math.abs(P.x - T.x) < 14 && Math.abs(P.z - T.z) < 13 ? { x: S[0].x, z: S[0].z, y: G, say: 'エレベーターで32階へ' } : { x: T.x, z: T.z + 13, y: G, say: 'ビルの32階' };
+    if (d < 40 && Math.abs(P.y - bed.y) < 2) return { x: bed.x, z: bed.z, y: bed.y, end: 1, say: 'この奥の部屋' }; if (d < 40 && P.y > 3) { const s = S.reduce((a, b) => Math.abs(b.y - P.y) < Math.abs(a.y - P.y) ? b : a); return { x: s.x, z: s.z, y: s.y, say: `エレベーターで${FLOORS}階へ` }; }
+    return Math.abs(P.x - T.x) < 20 && Math.abs(P.z - T.z) < 13 ? { x: S[0].x, z: S[0].z, y: G, say: `エレベーターで${FLOORS}階へ` } : { x: T.x, z: T.z + 13, y: G, say: `ビルの${FLOORS}階` };
   }
   guide(id) { const h = HOMES.find(q => q.id === id); this.nav = id; game.ui.toast(`${h.short}まで案内する。むらさきの「家」が目印`, 'good'); }
   // 案内中の家か、近くにある自分の家

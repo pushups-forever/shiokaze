@@ -1,17 +1,22 @@
 // 街の道路網: 交差点と区画の番号、橋の高さ、道順さがし
 import { smooth } from './util.js';
-export const NX = 9, NZ = 12, WI0 = -12, WI1 = -4, BJ = 1, SJ0 = 16, SJ1 = 24; // 潮風市 i=0..8 / 月見市 i=-12..-4 / 星浜市 j=16..24
-export const CITIES = [{ name: '潮風市', i0: 0, i1: 8, j0: 0, j1: NZ - 1 }, { name: '月見市', i0: WI0, i1: WI1, j0: 0, j1: NZ - 1 }, { name: '星浜市', i0: -3, i1: 10, j0: SJ0, j1: SJ1 }];
+export const NX = 9, NZ = 12, WI0 = -12, WI1 = -4, BJ = 1, SJ0 = 16, SJ1 = 24; // 潮風市 i=0..8 / 月見市 i=-12..-4 / 星浜市 j=16..24 / 東の3つの街 i=14..34
+export const CITIES = [{ name: '潮風市', i0: 0, i1: 8, j0: 0, j1: NZ - 1 }, { name: '月見市', i0: WI0, i1: WI1, j0: 0, j1: NZ - 1 }, { name: '星浜市', i0: -3, i1: 10, j0: SJ0, j1: SJ1 }, { name: '金剛ベイ', i0: 14, i1: 22, j0: 18, j1: 27 }, { name: '夜桜市', i0: 26, i1: 34, j0: 18, j1: 27 }, { name: '雪華市', i0: 26, i1: 34, j0: 4, j1: 13 }];
 export const nodeX = i => -320 + 80 * i, nodeZ = j => -240 + 80 * j;
 export const blockX = i => -280 + 80 * i, blockZ = j => -200 + 80 * j;
 for (const c of CITIES) Object.assign(c, { x0: nodeX(c.i0) - 7, x1: nodeX(c.i1) + 7, z0: nodeZ(c.j0) - 7, z1: nodeZ(c.j1) + 7 });
-export const isBridge = (i, j) => j === BJ && i < 0 && i > WI1 || i === 4 && j >= NZ && j < SJ0;
+// 大橋。XB は東西（東の端の x と z）、ZB は南北（x と北の端の z）
+export const XB = [{ x: -320, z: -160, name: '月見大橋' }, { x: 800, z: 1360, name: '金剛大橋' }, { x: 1760, z: 1360, name: '夜桜大橋' }], ZB = [{ x: 0, z: 640, name: '星浜大橋' }, { x: 2080, z: 800, name: '雪華大橋' }];
+export const isBridge = (i, j) => j === BJ && i < 0 && i > WI1 || i === 4 && j >= NZ && j < SJ0 || j === 20 && (i > 10 && i < 14 || i > 22 && i < 26) || i === 30 && j > 13 && j < 18;
 export const isNode = (i, j) => CITIES.some(c => i >= c.i0 && i <= c.i1 && j >= c.j0 && j <= c.j1) || isBridge(i, j);
 export const isBlock = (i, j) => CITIES.some(c => i >= c.i0 && i < c.i1 && j >= c.j0 && j < c.j1);
 export const NODES = [], DIR = [[1, 0], [0, 1], [-1, 0], [0, -1]];
-for (let i = WI0; i <= 10; i++) for (let j = 0; j <= SJ1; j++) if (isNode(i, j)) NODES.push([i, j]);
-// 橋の路面の高さ。橋の上でなければ null。西の月見大橋と、南の星浜大橋
-export const bridgeY = (x, z) => x < -327 && x > -633 && Math.abs(z + 160) < 8 ? 9 * smooth(-338, -410, x) * smooth(-630, -558, x) : Math.abs(x) < 8 && z > 647 && z < 1033 ? 9 * smooth(656, 730, z) * smooth(1030, 958, z) : null;
+for (let i = WI0; i <= 34; i++) for (let j = 0; j <= 27; j++) if (isNode(i, j)) NODES.push([i, j]);
+// 橋の路面の高さ。橋の上でなければ null
+export const bridgeY = (x, z) => {
+  for (const b of XB) if (Math.abs(z - b.z) < 8) { const a = b.x - x; if (a > 7 && a < 313) return 9 * smooth(18, 90, a) * smooth(310, 238, a); }
+  for (const b of ZB) if (Math.abs(x - b.x) < 8) { const a = z - b.z; if (a > 7 && a < 393) return 9 * smooth(16, 90, a) * smooth(390, 318, a); } return null;
+};
 // その場所にある街。m で外側に広げる
 export const cityAt = (x, z, m = 0) => { for (const c of CITIES) if (x > c.x0 - m && x < c.x1 + m && z > c.z0 - m && z < c.z1 + m) return c; return null; };
 export const onGrid = p => !!cityAt(p.x, p.z, 4) || bridgeY(p.x, p.z) !== null;
