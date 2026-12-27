@@ -1,18 +1,18 @@
 // 西の新しい街「月見市」: 大橋、サーキット、車屋さん、隠れ場所
 import * as THREE from 'three';
-import { Builder, seeded, canvasTex } from './util.js';
+import { Builder, canvasTex } from './util.js';
 import { G } from './world.js';
-import { WI0, WI1, bridgeY, blockX, blockZ } from './grid.js';
+import { WI0, WI1, NZ, bridgeY } from './grid.js';
 
 const LAP = new THREE.CatmullRomCurve3([[-900, -330], [-1040, -330], [-1105, -390], [-1060, -450], [-960, -432], [-930, -490], [-1040, -540], [-1030, -605], [-880, -600], [-740, -610], [-670, -550], [-720, -480], [-800, -500], [-830, -440], [-720, -410], [-665, -355], [-760, -328]].map(p => new THREE.Vector3(p[0], 0, p[1])), true, 'centripetal');
 export const LAPS = LAP.getSpacedPoints(360), PAD = { x: -890, z: -379, w: 104, d: 46 };
 export const onTrack = (x, z, r = 9) => { if (z > -250 || x > -560) return false; if (Math.abs(x - PAD.x) < PAD.w / 2 + r - 8 && Math.abs(z - PAD.z) < PAD.d / 2 + r - 8 || Math.abs(x + 880) < r - 1 && z > -372) return true; for (const p of LAPS) if ((p.x - x) ** 2 + (p.z - z) ** 2 < r * r) return true; return false; };
 
-const TYPE = { '-6,1': 'lux', '-8,2': 'bank2', '-7,4': 'lot', '-9,1': 'park', '-9,3': 'hideout', '-5,4': 'hideout', '-6,5': 'paint', '-10,2': 'konbini', '-6,3': 'konbini', '-5,1': 'hideout', '-7,3': 'bank4', '-8,4': 'lux3' };
+const TYPE = { '-6,1': 'lux', '-8,2': 'bank2', '-7,4': 'lot', '-9,1': 'park', '-9,3': 'hideout', '-5,4': 'hideout', '-6,5': 'paint', '-10,2': 'konbini', '-6,3': 'konbini', '-5,1': 'hideout', '-7,3': 'bank4', '-8,4': 'lux3', '-8,7': 'jewel3', '-7,6': 'park', '-10,8': 'konbini', '-5,8': 'konbini', '-11,6': 'hideout', '-6,9': 'hideout', '-9,9': 'paint', '-12,5': 'park', '-11,3': 'konbini', '-5,6': 'lot' };
 export function west(W) {
-  for (let i = WI0; i < WI1; i++) for (let j = 0; j < 6; j++) { const c = i >= -8 && i <= -6, t = TYPE[i + ',' + j] || (j === 0 || i === -10 && j < 4 ? 'res' : c && j >= 1 && j <= 4 ? 'down' : 'mid'); if (t === 'res' || t === 'park') W.green.set(i + ',' + j, t); W.block(i, j, t, { res: j === 0 || i === -10 && j < 4, tall: c && (j === 2 || j === 3), tree: 1, wire: i === -10 }); }
+  for (let i = WI0; i < WI1; i++) for (let j = 0; j < NZ - 1; j++) { const c = i >= -9 && i <= -6, r = j === 0 || j === 10 || i === -12 || i === -11 && j < 5, t = TYPE[i + ',' + j] || (r ? 'res' : c && (j >= 1 && j <= 4 || j >= 6 && j <= 8) ? 'down' : 'mid'); if (t === 'res' || t === 'park') W.green.set(i + ',' + j, t); W.block(i, j, t, { res: r, tall: c && (j === 2 || j === 3 || j === 7), tree: 1, wire: i <= -11 }); }
   bridge(W); circuit(W); const R = W.rng;
-  for (let k = 0; k < 260; k++) { const x = R.range(-1190, -596), z = R.range(-660, 326); if (x > -1142 && x < -616 && Math.abs(z) < 262 || onTrack(x, z, 17) || Math.abs(z + 160) < 14 || W.base(x, z) < -.4) continue; W.tree(R() < .5 ? 'cedar' : 'round', x, z, R.range(.8, 1.6)); }
+  for (let k = 0; k < 420; k++) { const x = R.range(-1350, -596), z = R.range(-660, 726); if (x > -1302 && x < -616 && z > -262 && z < 662 || onTrack(x, z, 17) || Math.abs(z + 160) < 14 || W.base(x, z) < -.4) continue; W.tree(R() < .5 ? 'cedar' : 'round', x, z, R.range(.8, 1.6)); }
 }
 export const ribbon = (W, pts, half, mat, y, uv = .5) => { // 中心線にそった帯
   const p = [], n = [], u = [], c = [], I = []; pts.forEach((q, i) => { const a = pts[Math.max(0, i - 1)], e = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(e.x - a.x, e.z - a.z) || 1, nx = -(e.z - a.z) / l, nz = (e.x - a.x) / l; for (const k of [-1, 1]) { const x = q.x + nx * half * k, z = q.z + nz * half * k; p.push(x, q.y + y, z); n.push(0, 1, 0); u.push(x * uv, z * uv); c.push(1, 1, 1); } if (i) { const o = i * 2; I.push(o - 2, o - 1, o, o, o - 1, o + 1); } });
@@ -61,4 +61,3 @@ export function garage(W, x, z) {
 }
 export function bin(W, x, z) { const b = W.b; W.solid('metal', x, G, z, 1.9, 1.15, 1.1, { color: '#3f6b57' }); b.at('plain', new THREE.BoxGeometry(2, .08, 1.2), x, G + 1.22, z, '#28332e', 0, 1, 1, 1, .07); for (const s of [-1, 1]) b.box('metal', x + s * .8, G + .5, z, .12, .12, 1.3, { color: '#2b2f2d' }); W.hides.push({ kind: 'bin', x, z, r: 2.1 }); }
 export function bush(W, x, z) { W.trees.bush.push([x, W.ground(x, z), z, 1.25, (x * 7 + z) % 6, undefined]); W.trees.bush.push([x + 1.3, W.ground(x + 1.3, z + .6), z + .6, 1, (x + z) % 6, undefined]); W.hides.push({ kind: 'bush', x, z, r: 2 }); }
-void seeded; void blockX; void blockZ;

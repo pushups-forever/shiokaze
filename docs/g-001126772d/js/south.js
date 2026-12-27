@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { fbm, smooth, noise } from './util.js';
 import { G } from './world.js';
-import { bridgeY } from './grid.js';
+import { SJ0, SJ1, bridgeY } from './grid.js';
 import { ribbon, bush } from './west.js';
 import { flight, H } from './skytower.js';
 import { lot } from './homes.js';
@@ -10,33 +10,33 @@ import { lot } from './homes.js';
 /* ---------- 島の形 ---------- */
 const dist = (q, x, z) => Math.hypot(x - q.x, z - q.z), wob = (x, z) => (noise(x * .02 + 3, z * .02 + 8) - .5) * 26;
 const flatIsle = (q, R) => (x, z) => { const d = dist(q, x, z) + wob(x, z) * smooth(R * .7, R, dist(q, x, z)); return Math.max(d < R ? .1 : .1 - (d - R) * .045 - Math.max(0, d - R - 45) * .2, -14); };
-const CORAL = { name: '椰子ノ島', x: 1150, z: 900, r: 320, s: 8, R: 165 }, FIRE = { name: '火の島', x: 1290, z: -420, r: 344, s: 8 }, LIGHT = { name: '灯台島', x: -700, z: 780, r: 128, s: 6, R: 42 }, LOST = { name: '忘れ島', x: -420, z: 1700, r: 208, s: 8, R: 88 };
+const CORAL = { name: '椰子ノ島', x: 1150, z: 900, r: 320, s: 8, R: 165 }, FIRE = { name: '火の島', x: 1290, z: -420, r: 344, s: 8 }, LIGHT = { name: '灯台島', x: -860, z: 960, r: 128, s: 6, R: 42 }, LOST = { name: '忘れ島', x: -300, z: 2160, r: 208, s: 8, R: 88 };
 for (const q of [CORAL, LIGHT, LOST]) { q.h = flatIsle(q, q.R); q.sand = (x, z, h, n) => Math.max(smooth(q.R * .82, q.R * .96, dist(q, x, z) + n * 8), h < 0 ? 1 : 0); q.grass = (x, z) => dist(q, x, z) < q.R * .8 && !q.no?.(x, z); }
 CORAL.no = (x, z) => Math.abs(dist(CORAL, x, z) - 112) < 6 || Math.abs(x - CORAL.x) < 30 && z > CORAL.z - 62 && z < CORAL.z + 70 || x < CORAL.x - 34 && x > CORAL.x - 92 && Math.abs(z - CORAL.z) < 30 || Math.abs(x - CORAL.x) < 3 && z < CORAL.z - 60 || Math.hypot(x - CORAL.x - 62, z - CORAL.z) < 14; LOST.no = (x, z) => Math.abs(x - LOST.x) < 40 && Math.abs(z - LOST.z) < 36;
 FIRE.h = (x, z) => { const d = dist(FIRE, x, z), a = Math.atan2(z - FIRE.z, x - FIRE.x), e = d + (noise(Math.cos(a) * 3 + 9, Math.sin(a) * 3 + 9) - .5) * 50 * smooth(60, 200, d); let h = e < 215 ? 2.2 + 104 * Math.pow(Math.max(0, 1 - e / 200), 1.35) : 2.2 - (e - 215) * .13; if (d < 46) h = Math.min(h, 60 + (d - 20) * .95); if (d < 21) h = 60; if (h > 4 && d > 40) h += (fbm(x * .03, z * .03) - .5) * 9 * smooth(4, 18, h); const s = Math.hypot(x - FIRE.x, z - FIRE.z - 176); return Math.max(s < 60 ? h + (2.4 - h) * smooth(60, 34, s) : h, -14); };
 FIRE.sand = (x, z, h) => h < 1.6 ? 1 : 0; FIRE.paint = (c, t, x, z, h) => { if (h > 1.6) c.lerp(t.set(h > 62 ? '#3a2f2c' : '#5a4a40'), smooth(16, 60, h) * .92); if (h < 2 && h > -3) c.lerp(t.set('#4b4440'), .7); }; FIRE.grass = (x, z, h) => h > 2.6 && h < 22 && Math.hypot(x - FIRE.x, z - FIRE.z - 176) > 32;
-CORAL.pz = 670; FIRE.pz = -166; LIGHT.pz = 870; LOST.pz = 1556; // 桟橋の位置
+CORAL.pz = 670; FIRE.pz = -166; LIGHT.pz = LIGHT.z + 90; LOST.pz = LOST.z - 144; // 桟橋の位置
 export const ISLES = [CORAL, FIRE, LIGHT, LOST];
 export const isleAt = (x, z) => ISLES.find(q => dist(q, x, z) < q.r) || null;
 
 /* ---------- 星浜市 ---------- */
-const TYPE = { '3,11': 'bank5', '4,11': 'lux4', '4,13': 'park', '6,15': 'sky', '2,14': 'bank6', '7,12': 'bank7', '0,12': 'lux5', '7,16': 'lux6', '1,16': 'palace', '0,15': 'hideout', '8,14': 'hideout', '6,12': 'konbini', '2,12': 'konbini', '3,16': 'konbini', '8,16': 'konbini', '5,13': 'paint', '-1,14': 'paint', '8,11': 'park' };
+const TYPE = { '3,16': 'bank5', '4,16': 'lux4', '4,18': 'park', '6,20': 'sky', '2,19': 'bank6', '7,17': 'bank7', '0,17': 'lux5', '7,21': 'lux6', '1,21': 'palace', '0,20': 'hideout', '8,19': 'hideout', '6,17': 'konbini', '2,17': 'konbini', '3,21': 'konbini', '8,21': 'konbini', '5,18': 'paint', '-1,19': 'paint', '8,16': 'park', '5,20': 'jewel', '2,21': 'jewel2', '-2,18': 'park', '-2,21': 'konbini', '9,21': 'hideout', '9,18': 'park', '-1,17': 'lot' };
 export function south(W) {
-  for (let i = -1; i < 9; i++) for (let j = 11; j < 18; j++) { const c = i >= 2 && i <= 6 && j >= 12 && j <= 15, r = j === 17 || i === -1 && j < 14, t = TYPE[i + ',' + j] || (r ? 'res' : c ? 'down' : 'mid'); if (t === 'res' || t === 'park') W.green.set(i + ',' + j, t); W.block(i, j, t, { res: r, tall: c && (i === 3 || i === 4 || i === 5), tree: 1, wire: i === -1 }); }
-  span(W); const R = W.rng; for (let x = -390; x < 400; x += 15) W.tree('palm', x + R.range(-3, 3), 1217 + R.range(-3, 3), R.range(.9, 1.3));
-  for (let k = 0; k < 18; k++) { const x = -370 + k * 43, z = 1236 + R.range(-6, 6), y = W.ground(x, z); W.b.at('metal', new THREE.CylinderGeometry(.04, .04, 2.3, 6), x, y + 1.15, z, '#eee'); W.b.at('plain', new THREE.ConeGeometry(1.6, .6, 10), x, y + 2.3, z, R.pick(['#3aa6a0', '#f0b429', '#f3ede0', '#e2672d'])); W.b.box('plain', x + 1.5, y + .05, z, .9, .12, 2, { color: '#f7f2e6' }); }
-  W.pier(200, 1226, 1336, 4); W.boats.push(['motor', 203.8, 1326, 0], ['jetski', 196.8, 1328, 0], ['fishing', 205, 1308, 0]);
+  for (let i = -3; i < 10; i++) for (let j = SJ0; j < SJ1; j++) { const c = i >= 1 && i <= 7 && j >= 17 && j <= 21, r = j === 23 || j === 22 && (i < 2 || i > 6) || i === -3 && j < 21, t = TYPE[i + ',' + j] || (r ? 'res' : c ? 'down' : 'mid'); if (t === 'res' || t === 'park') W.green.set(i + ',' + j, t); W.block(i, j, t, { res: r, tall: c && (i === 3 || i === 4 || i === 5), tree: 1, wire: i === -3 }); }
+  span(W); const R = W.rng; for (let x = -550; x < 480; x += 15) W.tree('palm', x + R.range(-3, 3), 1697 + R.range(-3, 3), R.range(.9, 1.3));
+  for (let k = 0; k < 23; k++) { const x = -530 + k * 43, z = 1716 + R.range(-6, 6), y = W.ground(x, z); W.b.at('metal', new THREE.CylinderGeometry(.04, .04, 2.3, 6), x, y + 1.15, z, '#eee'); W.b.at('plain', new THREE.ConeGeometry(1.6, .6, 10), x, y + 2.3, z, R.pick(['#3aa6a0', '#f0b429', '#f3ede0', '#e2672d'])); W.b.box('plain', x + 1.5, y + .05, z, .9, .12, 2, { color: '#f7f2e6' }); }
+  W.pier(200, 1706, 1816, 4); W.boats.push(['motor', 203.8, 1806, 0], ['jetski', 196.8, 1808, 0], ['fishing', 205, 1788, 0]);
 }
 // 潮風市と星浜市をつなぐ大橋。白い主塔から吊る
 function span(W) {
-  const b = W.b, y = z => bridgeY(0, z) ?? 0, pts = [], c = '#eef1f2'; for (let z = 246; z <= 634; z += 4) pts.push({ x: 0, z, y: y(z) }); ribbon(W, pts, 7.4, 'asphalt', .03);
-  for (let z = 249; z < 631; z += 6) {
+  const b = W.b, y = z => bridgeY(0, z) ?? 0, pts = [], c = '#eef1f2'; for (let z = 646; z <= 1034; z += 4) pts.push({ x: 0, z, y: y(z) }); ribbon(W, pts, 7.4, 'asphalt', .03);
+  for (let z = 649; z < 1031; z += 6) {
     const m = z + 3, h = y(m), rx = -Math.atan2(y(z + 6) - y(z), 6), L = 6.1, at = (mat, w, t, x, o, col) => b.at(mat, new THREE.BoxGeometry(w, t, L), x, h + o, m, col, 0, 1, 1, 1, rx);
     at('concrete', 16.6, 1, 0, -.55, '#cfd2d2'); for (const s of [-1, 1]) { at('plain', .3, .55, s * 7.9, .27, '#e9e6de'); at('metal', .12, .1, s * 7.9, 1.05, c); b.box('metal', s * 7.9, h + .4, z, .1, .7, .1, { color: c }); W.col.box(s * 7.9, m, .4, 6.2, h - 1.5, h + 1.6); }
-    if (((z - 249) / 6) % 2) b.at('mark', new THREE.BoxGeometry(.18, .02, 4), 0, h + .05, m, '#e6e4dc', 0, 1, 1, 1, rx); if (((z - 249) / 6) % 5 === 0 && h > 1) for (const s of [-1, 1]) { b.box('metal', s * 7.9, h, z, .14, 6, .14, { color: '#8d9296' }); b.box('glow', s * 7.4, h + 6, z, .9, .12, .3, { color: '#cfeaff' }); }
+    if (((z - 649) / 6) % 2) b.at('mark', new THREE.BoxGeometry(.18, .02, 4), 0, h + .05, m, '#e6e4dc', 0, 1, 1, 1, rx); if (((z - 649) / 6) % 5 === 0 && h > 1) for (const s of [-1, 1]) { b.box('metal', s * 7.9, h, z, .14, 6, .14, { color: '#8d9296' }); b.box('glow', s * 7.4, h + 6, z, .9, .12, .3, { color: '#cfeaff' }); }
   }
-  for (const z of [372, 508]) for (const s of [-1, 1]) { b.box('plain', s * 9.4, -14, z, 2, 78, 2.6, { color: c }); W.col.box(s * 9.4, z, 2, 2.6, -14, 64); b.box('glow', s * 9.4, 64, z, .8, .8, .8, { color: '#ff4a38' }); for (const d of [-1, 1]) for (let k = 1; k <= 7; k++) { const e = d * k * 9.4, P = new THREE.Vector3(s * 9.2, 62 - k * 2.4, z), Q = new THREE.Vector3(s * 8.1, y(z + e) + .5, z + e), D = Q.clone().sub(P), l = D.length(); b.geo('plain', new THREE.BoxGeometry(.14, l, .14), new THREE.Matrix4().compose(P.add(Q).multiplyScalar(.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), D.normalize()), new THREE.Vector3(1, 1, 1)), '#dfe8ee'); } if (s > 0) for (const h of [4.4, 34, 58]) b.box('plain', 0, h, z, 19, 2, 2, { color: c }); }
-  for (const z of [310, 440, 570]) b.box('concrete', 0, -14, z, 12, 14 + y(z) - 1, 4, { color: '#bfc2c0' });
+  for (const z of [772, 908]) for (const s of [-1, 1]) { b.box('plain', s * 9.4, -14, z, 2, 78, 2.6, { color: c }); W.col.box(s * 9.4, z, 2, 2.6, -14, 64); b.box('glow', s * 9.4, 64, z, .8, .8, .8, { color: '#ff4a38' }); for (const d of [-1, 1]) for (let k = 1; k <= 7; k++) { const e = d * k * 9.4, P = new THREE.Vector3(s * 9.2, 62 - k * 2.4, z), Q = new THREE.Vector3(s * 8.1, y(z + e) + .5, z + e), D = Q.clone().sub(P), l = D.length(); b.geo('plain', new THREE.BoxGeometry(.14, l, .14), new THREE.Matrix4().compose(P.add(Q).multiplyScalar(.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), D.normalize()), new THREE.Vector3(1, 1, 1)), '#dfe8ee'); } if (s > 0) for (const h of [4.4, 34, 58]) b.box('plain', 0, h, z, 19, 2, 2, { color: c }); }
+  for (const z of [710, 840, 970]) b.box('concrete', 0, -14, z, 12, 14 + y(z) - 1, 4, { color: '#bfc2c0' });
 }
 /* ---------- 島の中身 ---------- */
 export function isles(W) {

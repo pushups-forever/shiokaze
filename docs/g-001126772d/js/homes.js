@@ -3,14 +3,15 @@ import * as THREE from 'three';
 import { Builder, clamp, yen } from './util.js';
 import { G } from './world.js';
 import { game } from './state.js';
+import { FLOORS } from './skytower.js';
 
 export const HOMES = [
-  { id: 'cottage', name: '赤い屋根のコテージ', sub: '潮風市・実家のとなり。ベッドと弾の補充つき', price: 1500000 },
-  { id: 'modern', name: '屋上テラスのモダンハウス', sub: '潮風市。2階建て、隠れられるガレージつき', price: 6000000 },
-  { id: 'sky', name: 'タワマン最上階の部屋', sub: 'スカイタワー星浜 32階。街ぜんぶが見える', price: 12000000 },
-  { id: 'villa', name: '椰子ノ島プールヴィラ', sub: '南の島。船かヘリで行こう', price: 16000000 },
-  { id: 'mansion', name: 'プール付き大豪邸', sub: '潮風市。大きなプール、2階建て、スーパーカー1台つき', price: 20000000 },
-  { id: 'palace', name: '星浜オーシャンパレス', sub: '星浜市。黒い大豪邸。最高級車1台つき', price: 35000000 },
+  { id: 'cottage', short: 'コテージ', name: '赤い屋根のコテージ', sub: '潮風市・実家のとなり。ベッドと弾の補充つき', price: 1500000 },
+  { id: 'modern', short: 'モダンハウス', name: '屋上テラスのモダンハウス', sub: '潮風市。2階建て、隠れられるガレージつき', price: 6000000 },
+  { id: 'sky', short: 'タワマンの部屋', name: 'タワマン最上階の部屋', sub: 'スカイタワー星浜 32階。街ぜんぶが見える', price: 12000000 },
+  { id: 'villa', short: 'プールヴィラ', name: '椰子ノ島プールヴィラ', sub: '南の島。船かヘリで行こう', price: 16000000 },
+  { id: 'mansion', short: '大豪邸', name: 'プール付き大豪邸', sub: '潮風市。大きなプール、2階建て、スーパーカー1台つき', price: 20000000 },
+  { id: 'palace', short: 'オーシャンパレス', name: '星浜オーシャンパレス', sub: '星浜市。黒い大豪邸。最高級車1台つき', price: 35000000 },
 ];
 const cap = ['b', 'bi', 'group', 'places', 'lights', 'hides', 'baths', 'parking'];
 // fn の中で作った物をひとまとめにして、あとから出し入れできるようにする
@@ -71,21 +72,32 @@ export function lot(W, id, x, z, w = 56, d = 56) {
   sale.set(true); W.lots.push({ ...h, x, z, w, d, sale, house: prefab(W, () => BUILD[id](W, x, z)) });
 }
 export class Homes {
-  constructor() { this.own = new Set(); this.last = null; this.t = 0; this.up = []; this.n = 0; }
+  constructor() { this.own = new Set(); this.last = null; this.nav = null; this.been = new Set(); this.t = 0; this.up = []; this.n = 0; }
   has(id) { return this.own.has(id); }
+  mine() { return HOMES.filter(h => this.has(h.id)); }
+  // いま向かうべき場所。タワマンは入口、エレベーター、部屋の順に変わる
+  at(id) {
+    const P = game.player, W = game.world; if (id !== 'sky') { const l = W.lots.find(q => q.id === id); return { x: l.x, z: l.z + l.d / 2 + 1, y: G, end: 1, say: '' }; }
+    const T = W.sky, S = W.lifts.find(l => l.n === FLOORS).stops, bed = W.places.find(p => p.kind === 'bed' && p.home === 'sky'), d = Math.hypot(P.x - T.x, P.z - T.z);
+    if (d < 40 && Math.abs(P.y - bed.y) < 2) return { x: bed.x, z: bed.z, y: bed.y, end: 1, say: 'この奥の部屋' }; if (d < 40 && P.y > 3) { const s = S.reduce((a, b) => Math.abs(b.y - P.y) < Math.abs(a.y - P.y) ? b : a); return { x: s.x, z: s.z, y: s.y, say: 'エレベーターで32階へ' }; }
+    return Math.abs(P.x - T.x) < 14 && Math.abs(P.z - T.z) < 13 ? { x: S[0].x, z: S[0].z, y: G, say: 'エレベーターで32階へ' } : { x: T.x, z: T.z + 13, y: G, say: 'ビルの32階' };
+  }
+  guide(id) { const h = HOMES.find(q => q.id === id); this.nav = id; game.ui.toast(`${h.short}まで案内する。むらさきの「家」が目印`, 'good'); }
+  // 案内中の家か、近くにある自分の家
+  pin() { const P = game.player; if (this.nav) return { id: this.nav, ...this.at(this.nav) }; let r = null, m = 170; for (const h of this.mine()) { const q = this.at(h.id), d = Math.hypot(q.x - P.x, q.z - P.z) + Math.abs(q.y - P.y); if (d < m && d > 9) { m = d; r = { id: h.id, ...q }; } } return r; }
   buy(id) {
     const h = HOMES.find(q => q.id === id), P = game.player; if (this.has(id)) return; if (game.money < h.price) { game.sfx.bad(); return game.ui.toast(`あと${yen(h.price - game.money)}足りない`, 'bad'); }
     game.money -= h.price; game.sfx.cash(); this.own.add(id); this.last = id; game.ui.closeShop(); const l = game.world.lots.find(q => q.id === id); game.ui.title(h.name, 'ご購入ありがとうございます！'); game.sfx.fanfare();
-    if (l) { this.stand(l); l.house.g.scale.y = .02; this.up.push({ l, t: 0 }); if (Math.hypot(P.x - l.x, P.z - l.z) < 90) { P.yaw = P.h = Math.atan2(l.x - P.x, l.z - P.z); P.pitch = .06; game.shake = .7; game.sfx.crash(.5); for (let k = 0; k < 40; k++) { const a = k / 40 * 6.28; if (Math.sin(a) < .75) game.fx.puff(l.x + Math.cos(a) * l.w * .5, G + 1, l.z + Math.sin(a) * l.d * .5, 2, '#d9cdb0', 1.2); } } else game.ui.toast('地図の「家」マークに建った！', 'good'); const car = { mansion: 'super', palace: 'hyper' }[id]; if (car) { const v = game.vehicles.add(car, l.x + 19, l.z + 12, 0, '#e0a81a'); v.stolen = 1; v.keep = 1; v.locked = 0; } }
-    game.save();
+    if (l) { this.stand(l); l.house.g.scale.y = .02; this.up.push({ l, t: 0 }); if (Math.hypot(P.x - l.x, P.z - l.z) < 90) { P.yaw = P.h = Math.atan2(l.x - P.x, l.z - P.z); P.pitch = .06; game.shake = .7; game.sfx.crash(.5); for (let k = 0; k < 40; k++) { const a = k / 40 * 6.28; if (Math.sin(a) < .75) game.fx.puff(l.x + Math.cos(a) * l.w * .5, G + 1, l.z + Math.sin(a) * l.d * .5, 2, '#d9cdb0', 1.2); } }  const car = { mansion: 'super', palace: 'hyper' }[id]; if (car) { const v = game.vehicles.add(car, l.x + 19, l.z + 12, 0, '#e0a81a'); v.stolen = 1; v.keep = 1; v.locked = 0; } }
+    this.guide(id); game.ui.tip(`場所：${h.sub.split('。')[0]}。画面と地図の、むらさきの「家」をたどろう`); game.save();
   }
   // 家の中に車や人が埋まらないようにしてから建てる
   stand(l) { for (const v of [...game.vehicles.list]) if (v !== game.player.veh && !v.T.plane && Math.abs(v.x - l.x) < l.w / 2 && Math.abs(v.z - l.z) < l.d / 2) { v.remove(); game.vehicles.list.splice(game.vehicles.list.indexOf(v), 1); } l.sale.set(false); l.house.set(true); }
-  load(s) { for (const id of s?.homes || []) { this.own.add(id); const l = game.world.lots.find(q => q.id === id); if (l) this.stand(l); } this.last = this.has(s?.home) ? s.home : null; for (const c of s?.cars || []) { const v = game.vehicles.add(c.t, c.x, c.z, c.h, c.c); v.stolen = 1; v.keep = 1; v.locked = 0; v.mine = 1; } this.n = (s?.cars || []).length; }
+  load(s) { for (const id of s?.homes || []) { this.own.add(id); const l = game.world.lots.find(q => q.id === id); if (l) this.stand(l); } this.last = this.has(s?.home) ? s.home : null; this.been = new Set(s?.been || []); const lost = this.mine().find(h => !this.been.has(h.id)); if (lost) this.nav = lost.id; for (const c of s?.cars || []) { if (!s.ver && c.z > 600 && c.x > -480 && c.x < 480) c.z += 400; const v = game.vehicles.add(c.t, c.x, c.z, c.h, c.c); v.stolen = 1; v.keep = 1; v.locked = 0; v.mine = 1; } this.n = (s?.cars || []).length; }
   spawn() { const q = this.last && game.world.places.find(p => p.kind === 'bed' && p.home === this.last); return q && { x: q.x, z: q.z, y: q.y }; }
   cars() { return game.vehicles.list.filter(v => v.mine && !v.burnt && !v.dead && v !== game.player.veh).slice(0, 12).map(v => ({ t: v.type, x: +v.x.toFixed(1), z: +v.z.toFixed(1), h: +v.h.toFixed(2), c: v.color })); }
   update(dt) {
-    const P = game.player; for (const u of this.up) { u.t += dt; const k = clamp(u.t / .55, 0, 1); u.l.house.g.scale.y = k < 1 ? Math.max(.02, 1 + Math.pow(2, -8 * k) * Math.sin((k * 8 - .75) * 2.1) * -1.1 * (1 - k)) : 1; } this.up = this.up.filter(u => u.t < .55);
+    const P = game.player; if (this.nav) { const q = this.at(this.nav); if (q.end && Math.hypot(q.x - P.x, q.z - P.z) < 7 && Math.abs(q.y - P.y) < 3) { const h = HOMES.find(q => q.id === this.nav); this.been.add(h.id); this.nav = null; game.ui.toast(`ここが${h.short}。わが家に到着！`, 'good'); game.sfx.good(); game.save(); } } for (const u of this.up) { u.t += dt; const k = clamp(u.t / .55, 0, 1); u.l.house.g.scale.y = k < 1 ? Math.max(.02, 1 + Math.pow(2, -8 * k) * Math.sin((k * 8 - .75) * 2.1) * -1.1 * (1 - k)) : 1; } this.up = this.up.filter(u => u.t < .55);
     for (const l of game.world.lots) { const d = Math.hypot(l.x - P.x, l.z - P.z), v = d < (P.y > 40 ? 1600 : 700); l.sale.g.visible = l.sale.on && v; l.house.g.visible = l.house.on && v; }
     if ((this.t -= dt) > 0) return; this.t = 1; for (const v of game.vehicles.list) { if (!v.wh.length) continue; const m = v.stolen && v !== P.veh && !v.mission && game.world.lots.some(l => this.has(l.id) && Math.abs(v.x - l.x) < l.w / 2 && Math.abs(v.z - l.z) < l.d / 2) ? 1 : 0; if (m && !v.mine) { v.mine = v.keep = 1; if (Math.hypot(v.x - P.x, v.z - P.z) < 30) game.ui.toast(`${v.T.name}を家にとめた。ずっと残る`, 'good'); } else if (!m && v.mine) v.mine = v.keep = 0; }
     const n = this.cars().length; if (n !== this.n) { this.n = n; game.save(); }

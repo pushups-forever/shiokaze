@@ -63,14 +63,16 @@ export class Human {
     else if (st === 'ride') { R.legL[0] = R.legR[0] = -1.1; R.legL[2] = .24; R.legR[2] = -.24; R.shinL[0] = R.shinR[0] = 1.55; R.armL[0] = R.armR[0] = -1.15; R.foreL[0] = R.foreR[0] = -.25; R.armL[2] = .12; R.armR[2] = -.12; R.spine[0] = .42; R.head[0] = -.32; hy = -.12 - .35; }
     else if (st === 'chute') { R.armL[2] = 2.7; R.armR[2] = -2.7; R.legL[0] = -.3 + Math.sin(t * 2) * .15; R.legR[0] = -.1 - Math.sin(t * 2) * .15; R.shinL[0] = R.shinR[0] = .5; }
     else if (st === 'dive') { R.armL[2] = 1.3; R.armR[2] = -1.3; R.foreL[0] = R.foreR[0] = -.9; R.legL[0] = R.legR[0] = .4; R.shinL[0] = R.shinR[0] = .8; lean = 1.35; }
-    else if (st === 'swim') { const s = Math.sin(t * 5); lean = 1.2; R.armL[0] = -2.2 + s; R.armR[0] = -2.2 - s; R.legL[0] = s * .4; R.legR[0] = -s * .4; R.head[0] = -.8; }
+    else if (st === 'swim') { const q = this.sw = (this.sw || 0) + dt * (3 + speed * 1.1), s = Math.sin(q); lean = lerp(.7, 1.3, clamp(speed / 5, 0, 1)); const w = clamp(speed / 5, .3, 1); R.armL[0] = -1.75 + s * 1.35 * w; R.armR[0] = -1.75 - s * 1.35 * w; R.foreL[0] = -.3 - .6 * Math.max(0, Math.cos(q)); R.foreR[0] = -.3 - .6 * Math.max(0, -Math.cos(q)); R.spine[1] = s * .3 * w; R.legL[0] = Math.sin(q * 2.4) * .38; R.legR[0] = -Math.sin(q * 2.4) * .38; R.shinL[0] = R.shinR[0] = .2; R.head[0] = -.8; }
     else if (st === 'steal') { R.spine[0] = .35; R.armR[0] = -1.2 + Math.sin(t * 9) * .12; R.foreR[0] = -.4; R.armL[0] = -.9 + Math.sin(t * 7) * .12; R.foreL[0] = -.8; R.legL[0] = -.35; R.shinL[0] = .7; R.legR[0] = -.1; R.shinR[0] = .5; hy = -.09; }
     else if (st === 'hands') { R.armL[2] = 2.4; R.armR[2] = -2.4; R.foreL[2] = .5; R.foreR[2] = -.5; R.head[0] = .1; R.armL[0] = Math.sin(t * 14) * .05; }
     else if (st === 'fall') { const s = Math.sin(t * 11); R.armL[2] = 1.6 + s * .5; R.armR[2] = -1.6 + s * .5; R.legL[0] = -.5 + s * .4; R.legR[0] = -.2 - s * .4; R.shinL[0] = R.shinR[0] = .7; }
     else if (st === 'lie') { R.armL[2] = 1.1; R.armR[2] = -1.3; R.legL[2] = .25; R.legR[2] = -.2; R.shinR[0] = .5; }
     else if (st === 'angry') { R.armR[0] = -2.3 + Math.sin(t * 13) * .35; R.foreR[0] = -1; R.armL[2] = .5; R.foreL[0] = -1.3; R.foreL[2] = -.6; R.spine[0] = .1; R.head[1] = Math.sin(t * 6) * .12; }
     else if (st === 'grab') { R.armL[0] = R.armR[0] = -1.35; R.foreL[0] = R.foreR[0] = -.3; R.spine[0] = .25; const s = Math.sin(t * 9) * .3; R.legL[0] = s; R.legR[0] = -s; R.shinL[0] = R.shinR[0] = .3; }
-    if (this.aim) { const a = this.aim; R.armR[0] = -1.55 - a.p - R.spine[0]; R.armR[2] = .1; R.foreR[0] = -.02; R.armR[1] = 0; R.spine[1] = 0; R.hips[1] = 0; R.head[0] = -a.p * .5; R.head[1] = 0; if (a.two) { R.armL[0] = -1.4 - a.p - R.spine[0]; R.armL[2] = -.62; R.foreL[0] = -.25; } k = 22; } if (this.punching) { R.armR[0] = -1.5; R.foreR[0] = -.05; R.armL[0] = -.9; R.foreL[0] = -1.9; R.spine[1] = .5; k = 30; }
+    else if (st === 'choke') { const s = Math.sin(t * 8) * .06; R.armR[0] = -1.75 + s; R.armR[2] = .75; R.foreR[0] = -1.5; R.foreR[2] = .5; R.armL[0] = -1.55 - s; R.armL[2] = -.5; R.foreL[0] = -1.7; R.spine[0] = -.12 + s; R.legL[0] = -.35; R.shinL[0] = .3; R.legR[0] = .3; R.shinR[0] = .15; hy = -.06; }
+    else if (st === 'choked') { const s = Math.sin(t * 17); R.armL[0] = -1.7 + s * .2; R.armR[0] = -1.7 - s * .2; R.foreL[0] = R.foreR[0] = -2.1; R.armL[2] = .35; R.armR[2] = -.35; R.head[0] = -.35; R.head[1] = s * .15; R.spine[0] = -.22; R.legL[0] = -.3 + s * .4; R.shinL[0] = .7; R.legR[0] = -.2 - s * .4; R.shinR[0] = .7; }
+    if (this.aim) { const a = this.aim; R.armR[0] = -1.55 - a.p - R.spine[0]; R.armR[2] = .1; R.foreR[0] = -.02; R.armR[1] = 0; R.spine[1] = 0; R.hips[1] = 0; R.head[0] = -a.p * .5; R.head[1] = 0; if (a.two) { R.armL[0] = -1.4 - a.p - R.spine[0]; R.armL[2] = -.62; R.foreL[0] = -.25; } k = 22; } if (this.punching) { const c = this.punching; k = 32; if (c < 3) { const a = c === 1 ? ['R', 'L', 1] : ['L', 'R', -1]; R['arm' + a[0]][0] = -1.52; R['arm' + a[0]][2] = .12 * a[2]; R['fore' + a[0]][0] = -.04; R['arm' + a[1]][0] = -.95; R['fore' + a[1]][0] = -2; R.spine[1] = .6 * a[2]; R.spine[0] = .12; R.legL[0] = -.35 * a[2]; R.legR[0] = .35 * a[2]; } else { R.legR[0] = -1.75; R.shinR[0] = .1; R.legL[0] = .12; R.shinL[0] = .15; R.spine[0] = -.3; R.armL[0] = R.armR[0] = -.6; R.armL[2] = .7; R.armR[2] = -.7; R.foreL[0] = R.foreR[0] = -1.4; } }
     const e = 1 - Math.exp(-k * dt); for (const n of B) { const b = this.b[n].rotation, q = R[n]; b.x += (q[0] - b.x) * e; b.y += (q[1] - b.y) * e; b.z += (q[2] - b.z) * e; }
     this.b.hips.position.y += (.93 + hy - this.b.hips.position.y) * e; this.lean = damp(this.lean || 0, lean, 8, dt);
   }
@@ -95,13 +97,14 @@ export class Peds {
   scare(x, z, r = 22) { for (const p of this.list) if ((p.st === 'walk' || p.st === 'stand') && Math.hypot(p.x - x, p.z - z) < r) { p.st = 'flee'; p.t = rand(5, 8); p.hd = Math.atan2(p.x - x, p.z - z) + rand(-.4, .4); if (Math.random() < .35) this.say(p, pick(SCARE), 1.8); } }
   hit(p, vx, vz) { if (p.st === 'ko' || p.st === 'fall' || p.st === 'lie') return; const s = Math.hypot(vx, vz); p.st = 'fall'; p.vx = vx * .75 + rand(-1, 1); p.vz = vz * .75 + rand(-1, 1); p.vy = clamp(2.5 + s * .28, 3, 9); p.spin = rand(4, 8); game.sfx.bonk(); game.fx.puff(p.x, p.y + 1, p.z, 5, '#fff'); this.say(p, 'あーれー！', 1.2); }
   revive(p) { p.hp = 60; }
-  witness(x, z, r) { return this.list.some(p => p.st === 'walk' && Math.hypot(p.x - x, p.z - z) < r); }
+  witness(x, z, r) { const W = game.world; return this.list.some(p => { if (p.st !== 'walk' && p.st !== 'stand' && p.st !== 'angry' || p.held) return false; const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); return d < r && (d < 3 || W.col.ray(p.x, p.y + 1.6, p.z, dx / d, 0, dz / d, d) >= d - 2.4); }); }
   update(dt) {
     const P = game.player, W = game.world;
     for (const p of this.list) {
       const d = p.st === 'off' ? 1e9 : Math.hypot(p.x - P.x, p.z - P.z); if (d > 125) { this.spawn(p, p.st === 'off' && this.k < 60 ? 12 : 62, 115); this.k++; if (p.st === 'off') { p.h.root.visible = false; continue; } }
       let pose = 'move', sp = 0; p.t -= dt;
-      if (p.st === 'walk') {
+      if (p.held) pose = 'choked';
+      else if (p.st === 'walk') {
         const dx = p.tx - p.x, dz = p.tz - p.z, l = Math.hypot(dx, dz);
         if (l < .5) {
           if (p.cross) { p.cross = 0; } const s = [[1, 1], [-1, 1], [-1, -1], [1, -1]][p.c]; let done = false;
@@ -111,13 +114,13 @@ export class Peds {
         if (d < 3 && Math.random() < dt * .12) this.say(p, pick(CHAT)); if (game.vehicles.danger(p.x, p.z)) { p.st = 'flee'; p.t = 1.6; p.hd = game.vehicles.dodge; }
       } else if (p.st === 'stand') { // 信号待ち
         if (p.want) { const g = p.want.ax ? W.sx === 'g' && W.sigT < 4 : W.sz === 'g' && W.sigT < 16; if (g || p.t < 0) { if (g) { p.i = p.want.i; p.j = p.want.j; p.c = p.want.c; } const q = this.corner(p, p.c); p.tx = q.x; p.tz = q.z; p.st = 'walk'; p.waited = 1; p.want = 0; } } else if (p.t < 0) p.st = 'walk';
-      } else if (p.st === 'flee') { sp = 4.8; if (p.t < 0) { p.st = 'walk'; const C = p.z > 440 ? CITIES[2] : p.x < -480 ? CITIES[1] : CITIES[0]; p.i = clamp(Math.round((p.x + 280) / 80), C.i0, C.i1 - 1); p.j = clamp(Math.round((p.z + 200) / 80), C.j0, C.j1 - 1); let b = 1e9; for (let c = 0; c < 4; c++) { const q = this.corner(p, c), e = Math.hypot(q.x - p.x, q.z - p.z); if (e < b) { b = e; p.c = c; p.tx = q.x; p.tz = q.z; } } p.want = 0; } }
+      } else if (p.st === 'flee') { sp = 4.8; if (p.t < 0) { p.st = 'walk'; const C = p.z > 840 ? CITIES[2] : p.x < -480 ? CITIES[1] : CITIES[0]; p.i = clamp(Math.round((p.x + 280) / 80), C.i0, C.i1 - 1); p.j = clamp(Math.round((p.z + 200) / 80), C.j0, C.j1 - 1); let b = 1e9; for (let c = 0; c < 4; c++) { const q = this.corner(p, c), e = Math.hypot(q.x - p.x, q.z - p.z); if (e < b) { b = e; p.c = c; p.tx = q.x; p.tz = q.z; } } p.want = 0; } }
       else if (p.st === 'fall') { pose = 'fall'; p.vy -= 15 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; W.col.push(p, .3, p.y, p.y + 1); p.h.root.rotation.x -= p.spin * dt; const g = W.ground(p.x, p.z); if (p.y < g) { p.y = g; if (p.vy < -4) { p.vy *= -.32; p.vx *= .5; p.vz *= .5; } else { p.st = 'lie'; p.t = rand(1.6, 2.8); } } }
       else if (p.st === 'lie') { pose = 'lie'; p.h.root.rotation.x = damp(angDiff(0, p.h.root.rotation.x), -1.5, 14, dt); if (p.t < 0) { p.st = 'angry'; p.t = 2.6; this.say(p, pick(HURT)); } }
       else if (p.st === 'angry') { pose = 'angry'; p.h.root.rotation.x = damp(p.h.root.rotation.x, 0, 6, dt); p.hd += angDiff(p.hd, Math.atan2(P.x - p.x, P.z - p.z)) * dt * 5; if (p.t < 0) { p.st = 'flee'; p.t = .1; } }
       else if (p.st === 'ko') { pose = 'lie'; p.h.root.rotation.x = damp(angDiff(0, p.h.root.rotation.x), -1.5, 7, dt); if (p.t < 0) { p.st = 'off'; p.h.root.visible = false; this.spawn(p, 60, 110); continue; } }
       if (sp) { p.x += Math.sin(p.hd) * sp * dt; p.z += Math.cos(p.hd) * sp * dt; if (p.st === 'flee' && d < 60) { const h = W.col.push(p, .3, p.y + .1, p.y + 1.6); if (h) p.hd = Math.atan2(h.x, h.z) + rand(-1, 1); } }
-      if (p.st !== 'fall') { const g = W.ground(p.x, p.z); p.y = damp(p.y, Math.max(g, SEA - .9), 14, dt); }
+      if (p.st !== 'fall' && !p.held) { const g = W.ground(p.x, p.z); p.y = damp(p.y, Math.max(g, SEA - .9), 14, dt); }
       p.sp = sp; const r = p.h.root; r.visible = d < 120 || p.st === 'off'; r.position.set(p.x, p.st === 'lie' || p.st === 'ko' ? p.y + .12 : p.y, p.z); r.rotation.y = p.hd; if (d < 80) p.h.pose(pose, sp, dt);
     }
   }

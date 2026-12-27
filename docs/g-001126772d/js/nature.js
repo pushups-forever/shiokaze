@@ -13,10 +13,10 @@ export class Grass {
   }
   ok(x, z) {
     const W = this.w; if (bridgeY(x, z) !== null) return -99;
-    if (cityAt(x, z)) { const i = Math.floor((x + 320) / 80), j = Math.floor((z + 240) / 80), k = W.green.get(i + ',' + j), u = ((x + 1120) % 80) - 40, v = ((z + 240) % 80) - 40; if (!k || Math.abs(u) > 28.4 || Math.abs(v) > 28.4 || k === 'park' && (Math.abs(u) < 2 || Math.abs(v) < 2 || Math.hypot(u, v) < 7)) return -99; for (const [a, b] of [[0, 0], [.5, 0], [-.5, 0], [0, .5], [0, -.5]]) if (W.col.top(x + a, z + b, 200) > G) return -99; return G; }
+    if (cityAt(x, z)) { const i = Math.floor((x + 320) / 80), j = Math.floor((z + 240) / 80), k = W.green.get(i + ',' + j), u = ((x + 1600) % 80) - 40, v = ((z + 240) % 80) - 40; if (!k || Math.abs(u) > 28.4 || Math.abs(v) > 28.4 || k === 'park' && (Math.abs(u) < 2 || Math.abs(v) < 2 || Math.hypot(u, v) < 7)) return -99; for (const [a, b] of [[0, 0], [.5, 0], [-.5, 0], [0, .5], [0, -.5]]) if (W.col.top(x + a, z + b, 200) > G) return -99; return G; }
     const p = W.patch(x, z); if (!p) return -99; const h = p.at(x, z); if (p.o.grass) return W.col.top(x, z, 200) > h - .5 ? -99 : p.o.grass(x, z, h) ? h : -99;
     if (p === W.southP) return -99; if (x < -560 && z < 900) return onTrack(x, z, 9.5) || W.col.top(x, z, 200) > 0 || h < -.1 ? -99 : h;
-    if (x < -320 && x > -400 && z > -42 && z < 250 || z > 252 && x > -390 && x < 390 || x > 326 && x < 402 && Math.abs(z) < 9) return -99; if (x > 398 && x < 666 && (x > 614 || Math.abs(z) < 168 || x < 470 && Math.abs(z) < 200)) return -99; if (h < (z > 900 ? 2.7 : -.1)) return -99; if (x < -850 && Math.abs(z - 1560) < 14) return -99;
+    if (x < -320 && x > -400 && z > -42 && z < 650 || z > 652 && x > -390 && x < 390 || x > 326 && x < 402 && Math.abs(z) < 9) return -99; if (x > 398 && x < 666 && (x > 614 || Math.abs(z) < 168 || x < 470 && Math.abs(z) < 200)) return -99; if (h < (z > 900 ? 2.7 : -.1)) return -99; if (x < -850 && Math.abs(z - 1560) < 14) return -99;
     if (z < -244 && z > -640 && Math.abs(x) < 110) for (const p of PATH) if ((p.x - x) ** 2 + (p.z - z) ** 2 < 25) return -99; if (Math.abs(x) < 9 && z < -574 && z > -612) return -99; return h;
   }
   update(P) {

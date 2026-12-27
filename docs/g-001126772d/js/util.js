@@ -45,26 +45,14 @@ export class Builder {
   bucket(mat, x, z) {
     const k = this.chunk ? mat + '|' + Math.floor(x / this.chunk) + '|' + Math.floor(z / this.chunk) : mat;
     let b = this.b.get(k);
-    if (!b) this.b.set(k, b = { mat, p: [], n: [], u: [], c: [], i: [] });
+    if (!b) this.b.set(k, b = { mat, q: [], p: [], n: [], u: [], c: [], i: [] });
     return b;
   }
   // 箱。y は底面の高さ。o = {color, ry, u, v, ou, ov, faces, topMat}
+  // 頂点にはせず、寸法だけを1箱16個の数で控えておく（形にするのは box2geo）
   box(mat, x, y, z, w, h, d, o = {}) {
-    const b = this.bucket(mat, x, z), col = rgb(o.color ?? '#fff'), cs = Math.cos(o.ry || 0), sn = Math.sin(o.ry || 0);
-    const us = o.u ?? 1, vs = o.v ?? 1, ou = o.ou || 0, ov = o.ov || 0, faces = o.faces ?? 'xXzZyY';
-    const X = w / 2, Z = d / 2;
-    const quad = (P, n, W, H) => {
-      const s = b.p.length / 3;
-      for (const [px, py, pz] of P) b.p.push(x + px * cs + pz * sn, y + py, z - px * sn + pz * cs), b.n.push(n[0] * cs + n[2] * sn, n[1], -n[0] * sn + n[2] * cs), b.c.push(...col);
-      b.u.push(ou, ov, ou + W * us, ov, ou + W * us, ov + H * vs, ou, ov + H * vs);
-      b.i.push(s, s + 1, s + 2, s, s + 2, s + 3);
-    };
-    if (faces.includes('Z')) quad([[-X, 0, Z], [X, 0, Z], [X, h, Z], [-X, h, Z]], [0, 0, 1], w, h);
-    if (faces.includes('z')) quad([[X, 0, -Z], [-X, 0, -Z], [-X, h, -Z], [X, h, -Z]], [0, 0, -1], w, h);
-    if (faces.includes('X')) quad([[X, 0, Z], [X, 0, -Z], [X, h, -Z], [X, h, Z]], [1, 0, 0], d, h);
-    if (faces.includes('x')) quad([[-X, 0, -Z], [-X, 0, Z], [-X, h, Z], [-X, h, -Z]], [-1, 0, 0], d, h);
-    if (faces.includes('Y')) quad([[-X, h, Z], [X, h, Z], [X, h, -Z], [-X, h, -Z]], [0, 1, 0], w, d);
-    if (faces.includes('y')) quad([[-X, 0, -Z], [X, 0, -Z], [X, 0, Z], [-X, 0, Z]], [0, -1, 0], w, d);
+    const col = rgb(o.color ?? '#fff'); let f = 63; if (o.faces) { f = 0; for (const c of o.faces) f |= 1 << FACES.indexOf(c); }
+    this.bucket(mat, x, z).q.push(x, y, z, w, h, d, o.ry || 0, o.u ?? 1, o.v ?? 1, o.ou || 0, o.ov || 0, f, ...col, 0);
   }
   geo(mat, g, m, color = '#fff') {
     const b = this.bucket(mat, m.elements[12], m.elements[14]), s = b.p.length / 3, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, C = g.attributes.color, col = rgb(color);
@@ -80,7 +68,7 @@ export class Builder {
     this.geo(mat, g, new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(sx, sy, sz)), color);
   }
   static toGeo(b) {
-    const g = new THREE.BufferGeometry();
+    if (b.q?.length) return box2geo(b.q, b); const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3));
     g.setIndex(b.i); return g;
@@ -92,6 +80,35 @@ export class Builder {
     }
     this.b.clear();
   }
+  // 近づいたときに形にするメッシュ。いまは寸法の控えだけを持たせる
+  lazy(parent, noShadow = []) {
+    const s = new THREE.Vector3();
+    for (const b of this.b.values()) {
+      const B = new THREE.Box3(), q = Float32Array.from(b.q); for (let k = 0; k < q.length; k += 16) { const r = q[k + 6] ? Math.hypot(q[k + 3], q[k + 5]) / 2 : 0, X = r || q[k + 3] / 2, Z = r || q[k + 5] / 2; B.expandByPoint(s.set(q[k] - X, q[k + 1], q[k + 2] - Z)); B.expandByPoint(s.set(q[k] + X, q[k + 1] + q[k + 4], q[k + 2] + Z)); } for (let k = 0; k < b.p.length; k += 3) B.expandByPoint(s.set(b.p[k], b.p[k + 1], b.p[k + 2]));
+      const r = { q, p: Float32Array.from(b.p), n: Int8Array.from(b.n, v => Math.round(v * 127)), u: Float32Array.from(b.u), c: Uint16Array.from(b.c, v => clamp(v, 0, 1) * 65535), i: b.p.length / 3 > 65535 ? Uint32Array.from(b.i) : Uint16Array.from(b.i) };
+      const m = new THREE.Mesh(NONE, this.mats[b.mat]); m.visible = false; m.castShadow = !noShadow.includes(b.mat); m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = b.mat; m.userData.rec = r; m.userData.c = B.getBoundingSphere(new THREE.Sphere()); m.userData.sz = q.length / 16 * 20 + r.p.length / 3; parent.add(m);
+    }
+    this.b.clear();
+  }
+  static wake(m) { if (m.geometry !== NONE) return 0; const r = m.userData.rec; m.geometry = box2geo(r.q, r); m.geometry.boundingSphere = m.userData.c; for (const a of [...Object.values(m.geometry.attributes), m.geometry.index]) a.onUpload(freed); return m.userData.sz; }
+  static sleep(m) { if (m.geometry === NONE) return; m.geometry.dispose(); m.geometry = NONE; m.visible = false; }
+}
+const FACES = 'xXzZyY', NONE = new THREE.BufferGeometry(); NONE.setAttribute('position', new THREE.Float32BufferAttribute([], 3)); NONE.boundingSphere = new THREE.Sphere();
+// 面ごとの4つの角（-1/1 は横と奥、0/1 は高さ）と向き、模様の縦横に使う寸法
+const QUAD = [[[-1, 0, -1, -1, 0, 1, -1, 1, 1, -1, 1, -1], [-1, 0, 0], 2, 1], [[1, 0, 1, 1, 0, -1, 1, 1, -1, 1, 1, 1], [1, 0, 0], 2, 1], [[1, 0, -1, -1, 0, -1, -1, 1, -1, 1, 1, -1], [0, 0, -1], 0, 1], [[-1, 0, 1, 1, 0, 1, 1, 1, 1, -1, 1, 1], [0, 0, 1], 0, 1], [[-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], [0, -1, 0], 0, 2], [[-1, 1, 1, 1, 1, 1, 1, 1, -1, -1, 1, -1], [0, 1, 0], 0, 2]];
+// 箱の控え q と、部品の頂点 e をあわせて1つの形にする。向きと色は小さい型でメモリを節約
+function box2geo(q, e) {
+  let n = 0; for (let k = 11; k < q.length; k += 16) for (let f = q[k]; f; f >>= 1) n += f & 1; const v0 = n * 4, nv = v0 + e.p.length / 3, raw = Array.isArray(e.n), P = new Float32Array(nv * 3), N = new Int8Array(nv * 4), U = new Float32Array(nv * 2), C = new Uint16Array(nv * 4), I = nv > 65535 ? new Uint32Array(n * 6 + e.i.length) : new Uint16Array(n * 6 + e.i.length); let s = 0, t = 0;
+  for (let k = 0; k < q.length; k += 16) {
+    const x = q[k], y = q[k + 1], z = q[k + 2], S = [q[k + 3], q[k + 4], q[k + 5]], cs = Math.cos(q[k + 6]), sn = Math.sin(q[k + 6]), us = q[k + 7], vs = q[k + 8], ou = q[k + 9], ov = q[k + 10], r = Math.min(1, q[k + 12]) * 65535, g = Math.min(1, q[k + 13]) * 65535, b = Math.min(1, q[k + 14]) * 65535;
+    for (let f = 0; f < 6; f++) {
+      if (!(q[k + 11] >> f & 1)) continue; const [A, d, iw, ih] = QUAD[f], W = ou + S[iw] * us, H = ov + S[ih] * vs, nx = (d[0] * cs + d[2] * sn) * 127, nz = (d[2] * cs - d[0] * sn) * 127;
+      for (let c = 0; c < 4; c++) { const px = A[c * 3] * S[0] / 2, pz = A[c * 3 + 2] * S[2] / 2, i = s + c; P[i * 3] = x + px * cs + pz * sn; P[i * 3 + 1] = y + A[c * 3 + 1] * S[1]; P[i * 3 + 2] = z - px * sn + pz * cs; N[i * 4] = nx; N[i * 4 + 1] = d[1] * 127; N[i * 4 + 2] = nz; U[i * 2] = c === 1 || c === 2 ? W : ou; U[i * 2 + 1] = c > 1 ? H : ov; C[i * 4] = r; C[i * 4 + 1] = g; C[i * 4 + 2] = b; C[i * 4 + 3] = 65535; }
+      I[t++] = s; I[t++] = s + 1; I[t++] = s + 2; I[t++] = s; I[t++] = s + 2; I[t++] = s + 3; s += 4;
+    }
+  }
+  P.set(e.p, v0 * 3); U.set(e.u, v0 * 2); for (let i = 0; i < nv - v0; i++) { for (let c = 0; c < 3; c++) { N[(v0 + i) * 4 + c] = raw ? e.n[i * 3 + c] * 127 : e.n[i * 3 + c]; C[(v0 + i) * 4 + c] = raw ? Math.min(1, e.c[i * 3 + c]) * 65535 : e.c[i * 3 + c]; } C[(v0 + i) * 4 + 3] = 65535; } for (let k = 0; k < e.i.length; k++) I[t++] = e.i[k] + v0;
+  const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); G.setAttribute('uv', new THREE.BufferAttribute(U, 2)); G.setAttribute('color', new THREE.BufferAttribute(C, 4, true)); G.setIndex(new THREE.BufferAttribute(I, 1)); return G;
 }
 
 // 楕円の輪を縦に重ねて滑らかな立体を作る。rings: [y, rx, rz, x中心, z中心]

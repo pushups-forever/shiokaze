@@ -1,6 +1,7 @@
 // 建物の1階: ガラスの入口、内装、エレベーター。住宅の部屋と家具もここで作る
 import * as THREE from 'three';
 import { G } from './world.js';
+import { stop, hut, DW, DH, DEEP } from './elevator.js';
 
 // 看板の番号 → 店の種類と、カウンターでできること
 export const SHOPKIND = ['eat', 'drug', 'eat', 'eat', 'office', 'book', 'flower', 'eat', 'office', 'office', 'elec', 'eat', 'gun', 'fish', 'cloth', 'office'];
@@ -16,21 +17,20 @@ export function frame(W, x, z, face) {
 }
 
 export function lobby(W, x, z, w, d, base, face, kind, hk, top, tint) {
-  const f = frame(W, x, z, face), sw = f.r % 2, w0 = sw ? d : w, d0 = sw ? w : d, X = w0 / 2 - .15, Z = d0 / 2 - .15, T = .22, b = W.b, i = W.bi, R = W.rng, dw = 2.4, H = base - .5, D = Math.min(d0 - 1.2, 12), bz = Z - D;
+  const f = frame(W, x, z, face), sw = f.r % 2, w0 = sw ? d : w, d0 = sw ? w : d, X = w0 / 2 - .15, Z = d0 / 2 - .15, T = .22, b = W.b, i = W.bi, R = W.rng, dw = 2.4, H = base - .5, D = Math.min(d0 - 2.9, 12), bz = Z - D, ex = X - 2;
   const wall = { office: '#dfe0dc', eat: '#d9c19a', gun: '#8b8474', book: '#d8cdb4', elec: '#e6eaec', drug: '#eef3f0', flower: '#e7ecd9', cloth: '#e9dfd6', fish: '#b9ccd0', police: '#d3dade', hospital: '#eef4f4', airport: '#e6eaec' }[kind];
   // 外から見える側面と背面（内側は描かない）
   const out = { S: 'xXz', x: 'xXz', E: 'xzZ', N: 'xXZ', W: 'XzZ' }[face]; b.box('shop', x, G, z, w - .3, base, d - .3, { faces: out, u: 1 / 16, v: 1 / base });
-  f.col(-X, 0, 0, T, base, d0 - .3); f.col(X, 0, 0, T, base, d0 - .3); f.col(0, 0, bz / 2 - Z / 2, w0 - .3, base, bz + Z); f.col(0, H, 0, w0 - .3, top - H, d0 - .3);
-  for (const s of [-1, 1]) f.box(i, 'plain', s * (X - .06), 0, Z - D / 2, .1, H, D, { color: wall }); f.box(i, 'plain', 0, 0, bz, X * 2, H, .1, { color: wall }); f.box(i, 'plain', 0, H - .09, Z - D / 2, X * 2, .05, D, { color: '#f1efe8' });
+  f.col(-X, 0, 0, T, base, d0 - .3); f.col(X, 0, 0, T, base, d0 - .3); { const q = DW + .05, back = bz - DEEP; f.col((ex - q - X) / 2, 0, (bz - Z) / 2, ex - q + X, base, bz + Z); f.col((ex + q + X) / 2, 0, (bz - Z) / 2, X - ex - q, base, bz + Z); f.col(ex, 0, (back - Z) / 2, q * 2, base, back + Z); f.col(ex, DH + .1, bz - 1, q * 2, base - DH - .1, DEEP); } f.col(0, H, 0, w0 - .3, top - H, d0 - .3);
+  for (const s of [-1, 1]) f.box(i, 'plain', s * (X - .06), 0, Z - D / 2, .1, H, D, { color: wall }); f.box(i, 'plain', (ex - DW - X) / 2, 0, bz, ex - DW + X, H, .1, { color: wall }); f.box(i, 'plain', (ex + DW + X) / 2, 0, bz, X - ex - DW, H, .1, { color: wall }); f.box(i, 'plain', ex, DH, bz, DW * 2, H - DH, .1, { color: wall }); f.box(i, 'plain', 0, H - .09, Z - D / 2, X * 2, .05, D, { color: '#f1efe8' });
   f.box(i, kind === 'eat' || kind === 'book' || kind === 'cloth' ? 'wood' : 'concrete', 0, .015, Z - D / 2, X * 2, .03, D, { faces: 'Y', u: .4, v: .4, color: kind === 'eat' ? '#a97c52' : '#efece4' });
   // 入口
   const seg = (X - dw / 2); for (const s of [-1, 1]) { const c = s * (dw / 2 + seg / 2); f.box(b, 'glass', c, .35, Z, seg, H - .55, .06); f.col(c, 0, Z, seg, H, .12); f.box(b, 'plain', c, 0, Z, seg, .35, .2, { color: tint }); for (let k = 0, n = Math.max(1, Math.round(seg / 2.4)); k <= n; k++) f.box(b, 'metal', s * (dw / 2 + k * seg / n), 0, Z, .09, H, .16, { color: '#5c6266' }); }
   f.box(b, 'plain', 0, H - .2, Z, X * 2, .7, .24, { color: tint }); f.box(b, 'metal', 0, 2.75, Z, dw, .09, .16, { color: '#5c6266' }); f.box(i, 'plain', 0, .03, Z - 1, 2, .02, 1.2, { color: '#4b4f4c' });
   for (const s of [-.5, 0, .5]) f.box(i, 'glow', s * X * 1.1, H - .14, Z - D / 2, .35, .05, Math.min(5, D * .6), { color: '#fff3dc' });
   // 奥の角にエレベーター
-  const ex = X - 2, elev = { p: f.pt(ex, bz + 1.1) }; f.box(i, 'metal', ex, 0, bz + .12, 2.1, 2.6, .14, { color: '#8f979b' }); for (const s of [-1, 1]) f.box(i, 'metal', ex + s * .44, .03, bz + .2, .85, 2.35, .06, { color: '#c9cfd2' }); f.box(i, 'glow', ex, 2.68, bz + .16, .5, .22, .08, { color: '#ffb347' }); f.box(i, 'glow', ex + 1.3, 1.2, bz + .1, .14, .26, .06, { color: '#ffe2a0' });
-  const roof = f.pt(0, d0 * .34); W.places.push({ x: elev.p[0], z: elev.p[1], y: G, kind: 'up', to: { x: roof[0], z: roof[1], y: G + top + .05, h: f.ry } }, { x: roof[0], z: roof[1], y: G + top, kind: 'down', to: { x: elev.p[0], z: elev.p[1], y: G + .05, h: f.ry } });
-  b.box('metal', roof[0], G + top, roof[1], 1.6, .06, 1.6, { color: '#d9a02b' });
+  for (const s of [-1, 1]) f.box(i, 'metal', ex + s * (DW + .06), 0, bz + .06, .12, DH + .1, .1, { color: '#8f979b' }); f.box(i, 'metal', ex, DH, bz + .06, DW * 2 + .24, .12, .1, { color: '#8f979b' }); f.box(i, 'glow', ex - DW - .3, 1.15, bz + .08, .12, .22, .05, { color: '#ffe2a0' });
+  { const n = Math.max(1, Math.round((top - base) / 3.4) + 1), e = f.pt(ex, bz + .05), r = f.pt(0, 1.4), lo = stop(W, e[0], e[1], G, f.ry), hi = stop(W, r[0], r[1], G + top, f.ry); lo.f = 0; hi.f = n; hut(W, f, G + top, 1.4); W.lifts.push({ n, stops: [lo, hi], mast: f.pt(0, 0) }); }
   W.lights.push([...f.pt(0, Z - D / 2), G + H - 1, 13]);
   const S = (m, a, y, c, ww, hh, dd, o) => f.solid(i, m, a, y, c, ww, hh, dd, o), P = (m, a, y, c, ww, hh, dd, o) => f.box(i, m, a, y, c, ww, hh, dd, o), left = -X + 1;
   const counter = (a, c, len, col) => { S('wood', a, 0, c, len, 1.05, .7, { color: col }); P('plain', a, 1.05, c, len + .1, .05, .8, { color: '#f2ede2' }); P('dark', a + len / 2 - .5, 1.1, c, .4, .36, .35, { color: '#23282a' }); };

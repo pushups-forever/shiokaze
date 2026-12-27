@@ -2,8 +2,9 @@
 import * as THREE from 'three';
 import { Builder, clamp } from './util.js';
 import { G } from './world.js';
+import { stop, DW, DH, DEEP } from './elevator.js';
 
-export const H = 3.6, FLOORS = 32; const W0 = 28, D0 = 24, X = W0 / 2, Z = D0 / 2, SX = -4.7, Z0 = -6.2, Z1 = -10.2;
+export const H = 3.6, FLOORS = 32; const W0 = 28, D0 = 24, X = W0 / 2, Z = D0 / 2, SX = -4.7, EX = 3, Z0 = -6.2, Z1 = -10.2;
 
 // 折り返し階段1階ぶん。put(素材, x, 底, z, 幅, 高さ, 奥行, 色, 当たり判定なし)
 export function flight(put, x = SX, z0 = Z0, col = '#c9ccce') {
@@ -14,9 +15,11 @@ export function flight(put, x = SX, z0 = Z0, col = '#c9ccce') {
 }
 const shell = put => { put('plain', SX - 2.4, 0, -8.25, .2, H, 7.3, '#d9dcda'); put('plain', SX + 2.4, 0, -8.25, .2, H, 7.3, '#d9dcda'); put('glow', SX, H - .35, -11.7, 1.6, .06, .12, '#fff6df', 1); };
 const slab = (put, col) => { put('concrete', 0, -.3, (Z + Z0) / 2, W0 - .1, .3, Z - Z0, col); put('concrete', (-X + SX - 2.4) / 2, -.3, (Z0 - Z) / 2, X + SX - 2.4, .3, Z + Z0, col); put('concrete', (X + SX + 2.4) / 2, -.3, (Z0 - Z) / 2, X - SX - 2.4, .3, Z + Z0, col); };
+// エレベーターの穴をあけた厚い壁。a..b の幅で、手前の面が z1
+const bay = (put, a, b, z0, z1, h, c) => { const l = EX - DW - .05, r = EX + DW + .05; put('plain', (a + l) / 2, 0, (z0 + z1) / 2, l - a, h, z1 - z0, c); put('plain', (r + b) / 2, 0, (z0 + z1) / 2, b - r, h, z1 - z0, c); put('plain', EX, 0, (z0 + z1 - DEEP) / 2, r - l, h, z1 - DEEP - z0, c); put('plain', EX, DH + .06, z1 - DEEP / 2, r - l, h - DH - .06, DEEP, c); for (const s of [-1, 1]) put('metal', EX + s * (DW + .08), 0, z1 + .03, .12, DH + .1, .08, '#8f979b', 1); put('metal', EX, DH, z1 + .03, DW * 2 + .28, .12, .08, '#8f979b', 1); };
 const core = put => { // エレベーターと倉庫で埋まっている奥側
-  const a = SX - 2.4, b = SX + 2.4; put('plain', (-X + a) / 2, 0, -8.3, X + a - .3, H, 7.2, '#e4e1d8'); put('plain', (X + b) / 2, 0, -8.3, X - b - .3, H, 7.2, '#e4e1d8');
-  for (const x of [1.6, 4.4]) { put('metal', x, 0, -4.66, 2.1, 2.6, .1, '#8f979b', 1); for (const s of [-1, 1]) put('metal', x + s * .44, .03, -4.6, .85, 2.4, .05, '#c9cfd2', 1); put('glow', x, 2.68, -4.6, .5, .2, .05, '#ffb347', 1); }
+  const a = SX - 2.4, b = SX + 2.4; put('plain', (-X + a) / 2, 0, -8.3, X + a - .3, H, 7.2, '#e4e1d8'); bay(put, b, X - .3, -11.9, -4.7, H, '#e4e1d8');
+  for (const x of [6.6]) { put('metal', x, 0, -4.66, 2.1, 2.6, .1, '#8f979b', 1); for (const s of [-1, 1]) put('metal', x + s * .44, .03, -4.6, .85, 2.4, .05, '#c9cfd2', 1); put('glow', x, 2.68, -4.6, .5, .2, .05, '#ffb347', 1); }
   put('plain', SX, 2.7, -4.7, 4.6, H - 2.7, .16, '#e4e1d8'); put('glow', SX, 2.8, -4.6, 1.5, .3, .04, '#3fae7a', 1);
 };
 function rooms(put) { // 住まいの階: 廊下と、入れる部屋が2つ
@@ -58,11 +61,12 @@ export function skyTower(W, x, z) {
   sky.room = [x, z + 3, G + 3, 22]; W.lights.push(sky.room);
   sky.sync = y => { const n = clamp(Math.floor((y + .4 - G) / H), 0, FLOORS); if (n === sky.n && sky.cells[0].f > 0) return; sky.n = n; sky.room[2] = G + n * H + 2.9; const a = clamp(n - 1, 1, FLOORS - 3); for (let f = a; f < a + 3; f++) { const s = sky.cells[f % 3]; if (s.f === f) continue; s.f = f; s.g.position.set(x, G + f * H, z); for (const c of s.c) { c.y0 = G + f * H + c.b[0]; c.y1 = G + f * H + c.b[1]; } } };
   sky.sync(0); sky.show = (px, py, pz) => { const v = Math.abs(px - x) < 60 && Math.abs(pz - z) < 60 && py > 1.2; for (const s of sky.cells) s.g.visible = v; };
-  for (let f = 0; f <= FLOORS; f++) { if (f < FLOORS) W.places.push({ x: x + 3, z: z - 3.6, y: G + f * H, kind: 'lift', f }); if (f && f < FLOORS - 1) W.places.push({ x: x + 5.2, z: z - .6, y: G + f * H, kind: 'drawer', cd: 0 }); }
+  for (let f = 0; f <= FLOORS; f++) { if (f && f < FLOORS - 1) W.places.push({ x: x + 5.2, z: z - .6, y: G + f * H, kind: 'drawer', cd: 0 }); }
   W.places.push({ x: x + 8.4, z: z + 7.4, y: G + (FLOORS - 1) * H, kind: 'bed', home: 'sky' }, { x: x + 12.3, z: z + 2, y: G + (FLOORS - 1) * H, kind: 'closet', home: 'sky' }, { x: x + 5.2, z: z - .6, y: G + (FLOORS - 1) * H, kind: 'stash', home: 'sky', cd: 0 });
   // 屋上: 階段の出口、展望デッキ、プール、ヘリポート
-  const R = on(b, T), RC = '#b9bcbd'; slab(R, RC); shell(R); R('plain', SX, 0, -11.95, 5, H, .2, '#d9dcda'); R('plain', SX, H, -8.2, 5.4, .25, 7.8, '#2b4a5c'); R('plain', SX, 2.5, -4.6, 4.6, H - 2.5, .2, '#d9dcda'); R('plain', 6, 0, -8.6, 14, 3.2, 6, '#c9ccce'); R('metal', 3, 0, -5.52, 2.1, 2.5, .1, '#8f979b', 1);
-  for (const s of [-1, 1]) { R('plain', s * (X - .1), 0, 0, .3, 1, D0, '#f7f8f8'); R('plain', 0, 0, s * (Z - .1), W0, 1, .3, '#f7f8f8'); } W.places.push({ x: x + 3, z: z - 4.7, y: top, kind: 'lift', f: FLOORS });
+  { const S = Array.from({ length: FLOORS + 1 }, (_, f) => Object.assign(stop(W, x + EX, z + (f < FLOORS ? -4.7 : -5.6), G + f * H, 0), { f })); W.lifts.push({ n: FLOORS, stops: S }); }
+  const R = on(b, T), RC = '#b9bcbd'; slab(R, RC); shell(R); R('plain', SX, 0, -11.95, 5, H, .2, '#d9dcda'); R('plain', SX, H, -8.2, 5.4, .25, 7.8, '#2b4a5c'); R('plain', SX, 2.5, -4.6, 4.6, H - 2.5, .2, '#d9dcda'); bay(R, -1, 13, -11.6, -5.6, 3.2, '#c9ccce');
+  for (const s of [-1, 1]) { R('plain', s * (X - .1), 0, 0, .3, 1.15, D0, '#f7f8f8'); R('plain', 0, 0, s * (Z - .1), W0, 1.15, .3, '#f7f8f8'); W.rail(x + s * (X - .1), z, .3, D0, top, 1.15); W.rail(x, z + s * (Z - .1), W0, .3, top, 1.15); }
   b.at('mark', new THREE.CircleGeometry(5.6, 32).rotateX(-Math.PI / 2), x + 7, top + .03, z + 4.5, '#3c6f8a'); b.at('mark', new THREE.RingGeometry(4.8, 5.2, 32).rotateX(-Math.PI / 2), x + 7, top + .05, z + 4.5, '#ffffff'); W.planes.push({ type: 'heli', x: x + 7, z: z + 4.5, h: 0, y: top }); W.pool(x - 7.6, z + 4, 8, 9, top, '#e9ecea');
   for (const s of [-1, 1]) { b.at('metal', new THREE.CylinderGeometry(.08, .16, 14, 6), x + 9 + s * 2, top + 10, z - 8.6, '#c8442f'); b.box('glow', x + 9 + s * 2, top + 17, z - 8.6, .4, .4, .4, { color: '#ff4a38' }); }
   return sky;

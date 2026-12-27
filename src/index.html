@@ -9,7 +9,7 @@
 </head><body>
 <script src="js/view.js"></script>
 <canvas id="game" aria-label="ゲーム画面"></canvas>
-<div id="bubbles"></div>
+<div id="bubbles"></div><div id="homepin" hidden><i>家</i><b id="hpn"></b><span id="hps"></span></div>
 <div id="hud">
   <div id="tl"><div id="money">¥3,000</div><div id="clock">16:10</div><div id="gun"><span id="gname">素手</span> <b id="ammo"></b></div>
     <div id="wanted"><div id="lamps"><i></i><i></i><i></i><i></i><i></i></div><span id="wtxt"></span><div class="thin"><b id="evade"></b></div></div></div>
@@ -30,7 +30,7 @@
 </div>
 <div id="fade"><b id="ft"></b><span id="fs"></span></div>
 <div class="panel" id="shop" hidden><section><h2 id="shopt">ナギ通販</h2><ul id="items"></ul><button id="shopClose">とじる</button></section></div>
-<div class="panel" id="bigmap" hidden><section class="wide"><div id="bigw"><canvas id="bigc"></canvas></div><p class="hint">地図をタップすると拡大</p><button id="mapClose">地図をとじる</button></section></div>
+<div class="panel" id="bigmap" hidden><section class="wide"><div id="bigw"><canvas id="bigc"></canvas></div><p class="hint">地図をタップすると拡大</p><div id="mapHomes"></div><button id="mapClose">地図をとじる</button></section></div>
 <div class="panel" id="pause" hidden><section><h2>ひとやすみ</h2><button id="resume" class="main">つづける</button><button id="quality">画質</button><button id="mute">音：オン</button><button id="retryhome">家の前に戻る</button>
   <dl><dt>歩く・運転</dt><dd>WASD / 矢印</dd><dt>アクション</dt><dd>E</dd><dt>うつ・なぐる</dt><dd>左クリック / G</dd><dt>ねらう</dt><dd>右クリック</dd><dt>武器をかえる・リロード</dt><dd>1〜6・R</dd><dt>走る</dt><dd>Shift</dd><dt>ジャンプ</dt><dd>Space</dd><dt>ドリフト</dt><dd>曲がり続ける（Spaceですぐ）</dd><dt>飛行機・ヘリの上昇・下降</dt><dd>Space・Shift</dd><dt>視点きりかえ</dt><dd>C</dd><dt>ラジオ・クラクション</dt><dd>R・H</dd><dt>地図</dt><dd>M</dd></dl></section></div>
 <div class="panel" id="ending" hidden><section><h2>おしまい、でも自由</h2><p>家賃は払った。軽トラの件は内緒。潮風市はまだまだ遊べます。</p><p id="stats"></p><button id="endclose" class="main">街にもどる</button></section></div>
