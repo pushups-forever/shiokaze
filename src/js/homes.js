@@ -1,0 +1,93 @@
+// 買える家。土地には「売地」の看板だけが立ち、買った瞬間に家がドンと建つ
+import * as THREE from 'three';
+import { Builder, clamp, yen } from './util.js';
+import { G } from './world.js';
+import { game } from './state.js';
+
+export const HOMES = [
+  { id: 'cottage', name: '赤い屋根のコテージ', sub: '潮風市・実家のとなり。ベッドと弾の補充つき', price: 1500000 },
+  { id: 'modern', name: '屋上テラスのモダンハウス', sub: '潮風市。2階建て、隠れられるガレージつき', price: 6000000 },
+  { id: 'sky', name: 'タワマン最上階の部屋', sub: 'スカイタワー星浜 32階。街ぜんぶが見える', price: 12000000 },
+  { id: 'villa', name: '椰子ノ島プールヴィラ', sub: '南の島。船かヘリで行こう', price: 16000000 },
+  { id: 'mansion', name: 'プール付き大豪邸', sub: '潮風市。大きなプール、2階建て、スーパーカー1台つき', price: 20000000 },
+  { id: 'palace', name: '星浜オーシャンパレス', sub: '星浜市。黒い大豪邸。最高級車1台つき', price: 35000000 },
+];
+const cap = ['b', 'bi', 'group', 'places', 'lights', 'hides', 'baths', 'parking'];
+// fn の中で作った物をひとまとめにして、あとから出し入れできるようにする
+function prefab(W, fn) {
+  const old = {}; for (const k of cap) old[k] = W[k]; const g = new THREE.Group(), cols = [], add = W.col.add; W.b = W.bi = new Builder(W.mats, 0); W.group = g; for (const k of cap.slice(3)) W[k] = []; W.col.add = function (...a) { const c = add.apply(this, a); c.off = 1; cols.push(c); return c; };
+  fn(); W.b.build(g, ['glow', 'glass', 'asphalt', 'pave', 'concrete', 'mark', 'water2', 'signB']); const got = {}; for (const k of cap.slice(3)) got[k] = W[k]; delete W.col.add; for (const k of cap) W[k] = old[k]; g.visible = false; g.userData.skip = 1; W.group.add(g);
+  return { g, on: false, set(v) { if (this.on === v) return; this.on = v; g.visible = v; for (const c of cols) c.off = !v; for (const k of ['places', 'hides', 'baths', 'lights']) for (const q of got[k]) { if (v) W[k].push(q); else W[k].splice(W[k].indexOf(q), 1); } if (game.rooms) for (const q of got.lights) { if (v) game.rooms.push(q); else game.rooms.splice(game.rooms.indexOf(q), 1); } } };
+}
+const lamp = (W, x, y, z) => { W.b.box('metal', x, y, z, .1, 1.5, .1, { color: '#3b4043' }); W.b.at('glow', new THREE.SphereGeometry(.2, 12, 8), x, y + 1.6, z, '#ffe9c0'); };
+const palm = (W, x, z, s = 1) => { W.b.at('leaf', W.treeGeo('palm'), x, G, z, '#ffffff', x * 3, s); W.col.box(x, z, .5, .5, G, 7); };
+const sofa = (W, x, y, z, w, c, back = 1) => { W.solid('plain', x, y, z, w, .42, 1, { color: c }); W.b.box('plain', x, y + .42, z + back * .38, w, .42, .24, { color: c }); };
+const bed = (W, x, y, z, id, c) => { W.solid('wood', x, y, z, 2.3, .4, 2.9, { color: '#5b3a26' }); W.b.box('plain', x, y + .4, z, 2.2, .2, 2.8, { color: '#f4f1ea' }); W.b.box('plain', x, y + .5, z + .5, 2.26, .14, 1.8, { color: c }); for (const s of [-1, 1]) W.b.box('plain', x + s * .55, y + .55, z - 1.1, .8, .16, .4, { color: '#fff' }); W.places.push({ x, z: z + 2.1, y, kind: 'bed', home: id }); };
+const kitchen = (W, x, y, z, w, c) => { W.solid('plain', x, y, z, w, .9, .7, { color: c }); W.b.box('metal', x, y + .9, z, w + .05, .04, .74, { color: '#d9dedf' }); W.b.box('dark', x - w * .25, y + .95, z, .7, .02, .5, { color: '#15181a' }); };
+const tv = (W, x, y, z) => { W.solid('wood', x, y, z, 3, .45, .5, { color: '#3a2a20' }); W.b.box('dark', x, y + .55, z, 2.5, 1.35, .08, { color: '#15181a' }); W.b.box('glow', x, y + .6, z + .06, 2.4, 1.25, .02, { color: '#5a9ab5' }); };
+const steps = (W, x, z0, n, w, y0, tread, dir, c) => { for (let k = 1; k <= n; k++) W.solid('concrete', x, y0, z0 + dir * (k - .5) * tread, w, k * .2, tread, { color: c }); };
+const closet = (W, x, y, z, id) => { W.solid('wood', x, y, z, 1.8, 2.1, .6, { color: '#8a5a34' }); W.b.box('metal', x, y + .9, z + .32, .05, .4, .04, { color: '#d8b45a' }); W.places.push({ x, z: z + 1.2, y, kind: 'closet', home: id }); };
+const stash = (W, x, y, z) => { W.solid('metal', x, y, z, 1.3, 1.2, .6, { color: '#55603f' }); W.b.box('metal', x, y + .8, z + .32, .5, .08, .04, { color: '#e8b71f' }); W.places.push({ x, z: z + 1.2, y, kind: 'stash', cd: 0 }); };
+const shutter = (W, x, z, w) => { const d = new THREE.Mesh(new THREE.BoxGeometry(w, 3, .16), new THREE.MeshStandardMaterial({ color: '#c9cecf', roughness: .5, metalness: .4 })); d.position.set(x, G + 1.5, z); d.visible = false; W.group.add(d); return d; };
+const wall = (W, x, z, w, d, c) => W.solid('plain', x, G, z, w, 1.3, d, { color: c });
+
+function cottage(W, x, z) {
+  const y = G, b = W.b; W.flat('concrete', x, z + 8, 3, 38, G + .03, '#d8d3c8'); W.room(x, z - 8, 13, 10, 3.2, { wall: '#f3ead6', floorMat: 'wood', floor: '#e6c59c', doorW: 1.8, sideWin: true }); W.roof(x, y + 3.4, z - 8, 13, 10, 3, '#b8432f'); b.box('plain', x + 4, y + 4, z - 10, 1, 3.4, 1, { color: '#a5532f' });
+  bed(W, x - 4.6, y, z - 10.8, 'cottage', '#2f7f6f'); tv(W, x + .4, y, z - 12.4); sofa(W, x + .4, y, z - 8.4, 2.8, '#c98a5a'); kitchen(W, x + 4.6, y, z - 12.3, 2.8, '#7fa88c'); stash(W, x - 1.9, y, z - 12.3); W.lights.push([x, z - 8, y + 2.8, 14]);
+  W.solid('wood', x, y, z - 1.6, 9, .16, 2.6, { color: '#a97c52' }); for (const s of [-1, 1]) { b.box('wood', x + s * 4.2, y, z - .5, .16, 2.5, .16, { color: '#f7f3e8' }); lamp(W, x + s * 2.4, y, z + 10); for (let k = 0; k < 8; k++) if (k % 7) b.box('wood', x + s * 7, y, z - 2 + k * 3.4, .12, .9, 2.6, { color: '#f7f3e8' }); } W.roof(x, y + 2.5, z - 1.2, 9.4, 3, .6, '#b8432f');
+}
+function modern(W, x, z) {
+  const y = G, b = W.b, c = '#f4f4f1', y2 = G + 3.8; W.flat('concrete', x + 8, z + 13, 8, 30, G + .03, '#b9bcbd'); W.flat('concrete', x - 6, z + 13, 2.4, 30, G + .03, '#d8d3c8');
+  W.room(x - 5, z - 10, 14, 14, 3.6, { wall: c, floorMat: 'wood', floor: '#d9b98c', glassFront: true, doorW: 2.4 }); W.room(x + 8, z - 7, 9, 12, 3.6, { wall: '#5a5f66', floor: '#b9bcbd', doorW: 7 }); W.hides.push({ kind: 'garage', x: x + 8, z: z - 7, r: 5, door: shutter(W, x + 8, z - 1.2, 7) });
+  W.solid('plain', x - 5, y + 3.5, z - 10, 15, .3, 15, { color: '#2b2f33' }); sofa(W, x - 6, y, z - 8, 4, '#46525c'); tv(W, x - 6, y, z - 12.4 - 3.6); kitchen(W, x + .4, y, z - 16.2, 2.6, '#2b2f33'); stash(W, x - 10.6, y, z - 16.2); W.solid('wood', x - .2, y, z - 11, 1.2, .74, 2.6, { color: '#8a5a34' });
+  W.room(x - 7, z - 12, 9.6, 9.6, 3, { y: y2, wall: '#8a5a3c', floorMat: 'wood', floor: '#d9b98c', glassFront: true, doorW: 2 }); bed(W, x - 9.4, y2, z - 14.6, 'modern', '#2f5d8a'); closet(W, x - 5.4, y2, z - 16.2, 'modern'); W.lights.push([x - 5, z - 10, y + 3.1, 18], [x - 7, z - 12, y2 + 2.6, 14]);
+  steps(W, x + 2.4, z + 5.6, 19, 1.7, y, .36, -1, '#d8d9d6'); W.solid('concrete', x + 2.2, y, z - 2.1, 2.2, 3.8, 1.7, { color: '#d8d9d6' }); W.solid('glass', x + 1.15, y2, z - 1.95, .08, .95, 1.4); W.solid('glass', x - 5.7, y2, z - 2.7, 13.4, .95, .08); W.solid('glass', x - 12.3, y2, z - 4.8, .08, .95, 4); for (const s of [-1, 1]) lamp(W, x - 6 + s * 2, y, z + 14); W.solid('wood', x - 9, y2, z - 5, 1.8, .4, .7, { color: '#a97c52' }); palm(W, x - 11, z + 8, .8);
+}
+function mansion(W, x, z, o) {
+  const y = G, y2 = G + 4.5, b = W.b, c = o.wall, t = o.trim; W.flat('pave', x + 19, z + 12, 13, 34, G + .03, '#d9d4ca', .4); W.flat('pave', x - 7, z + 23, 3, 12, G + .03, '#e4dccb', .4); W.flat('concrete', x, z - 14, 56, 28, G + .02, '#cfcbc0', .3);
+  // 塀と門
+  wall(W, x, z - 27.6, 55.5, .3, c); for (const s of [-1, 1]) wall(W, x + s * 27.6, z, .3, 55.5, c); wall(W, x - 18.3, z + 27.6, 18.6, .3, c); wall(W, x + 3.2, z + 27.6, 16.4, .3, c); for (const [a, w] of [[-9.2, 1], [-4.8, 1], [11.6, 1], [26.6, 1.4]]) { W.solid('plain', x + a, y, z + 27.6, w * .9, 2.2, .9, { color: t }); b.at('glow', new THREE.SphereGeometry(.24, 12, 8), x + a, y + 2.45, z + 27.6, '#ffe9c0'); }
+  // 1階の大広間
+  W.room(x - 7, z - 14, 32, 18, 4.3, { wall: c, floor: '#f1ede4', glassFront: true, doorW: 4, ceil: '#f6f3ec' }); W.solid('plain', x - 7, y + 4.22, z - 13.4, 33.4, .28, 20.4, { color: t }); for (const k of [-14, -5, 5, 14]) W.solid('plain', x - 7 + k, y, z - 3.9, .5, 4.3, .5, { color: '#ffffff' });
+  sofa(W, x - 13, y, z - 11, 5, '#e6dcc8'); sofa(W, x - 13, y, z - 17.6, 5, '#e6dcc8', -1); W.solid('wood', x - 13, y, z - 14.3, 2.4, .4, 1.3, { color: '#4b3426' }); b.box('plain', x - 13, y + .04, z - 14.3, 8, .02, 8, { color: '#7a2f3e' }); tv(W, x - 13, y, z - 22.4); kitchen(W, x + 4, y, z - 22.3, 8, '#2b2f33'); W.solid('plain', x + 3, y, z - 18.6, 5, 1, 1.3, { color: '#f7f6f2' }); for (let k = 0; k < 4; k++) W.solid('wood', x + 1.2 + k * 1.2, y, z - 17.2, .4, .66, .4, { color: '#a97c52' });
+  W.solid('wood', x + 3, y, z - 11, 5.4, .75, 1.6, { color: '#6d4a2c' }); for (let k = 0; k < 4; k++) for (const s of [-1, 1]) W.solid('plain', x + 1 + k * 1.35, y, z - 11 + s * 1.4, .55, .5, .55, { color: '#e6dcc8' }); stash(W, x - 21, y, z - 22.3); b.at('metal', new THREE.TorusGeometry(1.3, .06, 8, 28).rotateX(Math.PI / 2), x - 5, y + 3.3, z - 14, '#d8b45a'); for (let k = 0; k < 10; k++) b.at('glow', new THREE.SphereGeometry(.12, 8, 6), x - 5 + Math.cos(k * .628) * 1.3, y + 3.4, z - 14 + Math.sin(k * .628) * 1.3, '#fff0cf');
+  for (const [a, k] of [[-22.9, '#c98a5a'], [8.8, '#5a7fa8']]) { b.box('wood', x + a, y + 1.4, z - 15, .08, 1.9, 3, { color: '#d8b45a' }); b.box('plain', x + a + (a < 0 ? .05 : -.05), y + 1.55, z - 15, .06, 1.6, 2.7, { color: k }); } W.lights.push([x - 12, z - 14, y + 3.6, 34], [x + 2, z - 14, y + 3.6, 34]);
+  // 2階の寝室とテラス
+  W.room(x - 12, z - 16, 21, 13, 3.4, { y: y2, wall: c, floorMat: 'wood', floor: '#cfa877', glassFront: true, doorW: 2.6 }); b.box('plain', x - 12, y2 + 3.55, z - 15.4, 22.4, .28, 15, { color: t }); bed(W, x - 17, y2, z - 19.6, o.id, o.bed); closet(W, x - 12, y2, z - 21.9, o.id); W.solid('wood', x - 6, y2, z - 21.6, 3, .74, .8, { color: '#b98a5a' }); b.box('dark', x - 6, y2 + .8, z - 21.8, 1.2, .65, .05, { color: '#15181a' }); b.box('glow', x - 6, y2 + .84, z - 21.76, 1.12, .57, .02, { color: '#8fc08a' }); sofa(W, x - 5, y2, z - 14, 3, '#46525c'); W.lights.push([x - 12, z - 16, y2 + 2.9, 24]);
+  W.solid('glass', x - 7, y2, z - 3.5, 33, .95, .08); W.solid('glass', x + 9.5, y2, z - 6.7, .08, .95, 6.2); W.solid('glass', x + 9.5, y2, z - 18.2, .08, .95, 9.6); for (const k of [0, 3]) { W.solid('wood', x + 3 + k, y2, z - 8, .8, .35, 2, { color: '#a97c52' }); b.box('plain', x + 3 + k, y2 + .35, z - 8, .8, .1, 2, { color: '#f7f2e6' }); }
+  steps(W, x + 10.9, z - .6, 22, 2.2, y, .42, -1, '#e4e0d6'); W.solid('concrete', x + 10.9, y, z - 11.6, 2.4, 4.45, 3.6, { color: '#e4e0d6' }); W.solid('glass', x + 12.05, y2, z - 11.6, .08, .95, 3.6); W.solid('glass', x + 10.9, y2, z - 13.35, 2.4, .95, .08);
+  // 車庫
+  W.room(x + 19.4, z - 15, 13.6, 16, 3.9, { wall: c, floor: '#b9bcbd', doorW: 11, ceil: '#e4e4e0' }); b.box('plain', x + 19.4, y + 4.1, z - 14.6, 14.6, .28, 17.4, { color: t }); W.hides.push({ kind: 'garage', x: x + 19.4, z: z - 15, r: 5.5, door: shutter(W, x + 19.4, z - 7.1, 11) }); W.lights.push([x + 19.4, z - 15, y + 3.3, 24]);
+  // プールとデッキ
+  W.pool(x - 9, z + 10, 32, 17, y, '#c9b08a', 4); for (let k = 0; k < 4; k++) { const px = x - 21 + k * 3.2; W.solid('wood', px, y + 1.1, z + 3.3, .8, .3, 2, { color: '#a97c52' }); b.box('plain', px, y + 1.4, z + 3.3, .8, .1, 2, { color: '#f7f2e6' }); if (k % 2 === 0) { b.at('metal', new THREE.CylinderGeometry(.05, .05, 2.5, 6), px + 1.6, y + 2.3, z + 3, '#eee'); b.at('plain', new THREE.ConeGeometry(1.7, .6, 10), px + 1.6, y + 3.7, z + 3, o.sun); } }
+  for (const [a, k, s] of [[-25.5, 23.5, 1.1], [9.6, 23.5, 1], [-25.6, -.5, .9], [9.4, 5, .9], [25.8, 24, 1], [12.4, 3, .8]]) palm(W, x + a, z + k, s); for (const [a, k] of [[-10, 24], [-4, 24], [12.6, 14], [12.6, 22], [25.4, 14]]) lamp(W, x + a, y, z + k);
+}
+const BUILD = {
+  cottage, modern, mansion: (W, x, z) => mansion(W, x, z, { id: 'mansion', wall: '#f7f5ef', trim: '#3b4043', bed: '#7a2f3e', sun: '#e2672d' }), palace: (W, x, z) => mansion(W, x, z, { id: 'palace', wall: '#2f3337', trim: '#c9a45a', bed: '#c9a45a', sun: '#c9a45a' }), villa: (W, x, z) => mansion(W, x, z, { id: 'villa', wall: '#e8d3ac', trim: '#6b4a30', bed: '#2f7f6f', sun: '#3aa6a0' }),
+};
+export function lot(W, id, x, z, w = 56, d = 56) {
+  const h = HOMES.find(q => q.id === id); W.flat('grass', x, z, w, d, G + .018, '#e4e6c8', .45);
+  const sale = prefab(W, () => { const b = W.b; W.sign('signB', 26, x, G + 1.2, z + d / 2 - 2, Math.min(w * .4, 11), Math.min(w * .4, 11) / 7.4); for (const s of [-1, 1]) W.solid('wood', x + s * Math.min(w * .2, 5), G, z + d / 2 - 2.2, .2, 2.8, .2, { color: '#8a5a34' }); for (const s of [-1, 1]) for (let k = 0; k < Math.floor(d / 4); k++) b.box('wood', x + s * (w / 2 - .5), G, z - d / 2 + 2 + k * 4, .14, .8, .14, { color: '#e2672d' }); W.places.push({ x, z: z + d / 2 + 1, y: G, kind: 'lot', home: id }); });
+  sale.set(true); W.lots.push({ ...h, x, z, w, d, sale, house: prefab(W, () => BUILD[id](W, x, z)) });
+}
+export class Homes {
+  constructor() { this.own = new Set(); this.last = null; this.t = 0; this.up = []; this.n = 0; }
+  has(id) { return this.own.has(id); }
+  buy(id) {
+    const h = HOMES.find(q => q.id === id), P = game.player; if (this.has(id)) return; if (game.money < h.price) { game.sfx.bad(); return game.ui.toast(`あと${yen(h.price - game.money)}足りない`, 'bad'); }
+    game.money -= h.price; game.sfx.cash(); this.own.add(id); this.last = id; game.ui.closeShop(); const l = game.world.lots.find(q => q.id === id); game.ui.title(h.name, 'ご購入ありがとうございます！'); game.sfx.fanfare();
+    if (l) { this.stand(l); l.house.g.scale.y = .02; this.up.push({ l, t: 0 }); if (Math.hypot(P.x - l.x, P.z - l.z) < 90) { P.yaw = P.h = Math.atan2(l.x - P.x, l.z - P.z); P.pitch = .06; game.shake = .7; game.sfx.crash(.5); for (let k = 0; k < 40; k++) { const a = k / 40 * 6.28; if (Math.sin(a) < .75) game.fx.puff(l.x + Math.cos(a) * l.w * .5, G + 1, l.z + Math.sin(a) * l.d * .5, 2, '#d9cdb0', 1.2); } } else game.ui.toast('地図の「家」マークに建った！', 'good'); const car = { mansion: 'super', palace: 'hyper' }[id]; if (car) { const v = game.vehicles.add(car, l.x + 19, l.z + 12, 0, '#e0a81a'); v.stolen = 1; v.keep = 1; v.locked = 0; } }
+    game.save();
+  }
+  // 家の中に車や人が埋まらないようにしてから建てる
+  stand(l) { for (const v of [...game.vehicles.list]) if (v !== game.player.veh && !v.T.plane && Math.abs(v.x - l.x) < l.w / 2 && Math.abs(v.z - l.z) < l.d / 2) { v.remove(); game.vehicles.list.splice(game.vehicles.list.indexOf(v), 1); } l.sale.set(false); l.house.set(true); }
+  load(s) { for (const id of s?.homes || []) { this.own.add(id); const l = game.world.lots.find(q => q.id === id); if (l) this.stand(l); } this.last = this.has(s?.home) ? s.home : null; for (const c of s?.cars || []) { const v = game.vehicles.add(c.t, c.x, c.z, c.h, c.c); v.stolen = 1; v.keep = 1; v.locked = 0; v.mine = 1; } this.n = (s?.cars || []).length; }
+  spawn() { const q = this.last && game.world.places.find(p => p.kind === 'bed' && p.home === this.last); return q && { x: q.x, z: q.z, y: q.y }; }
+  cars() { return game.vehicles.list.filter(v => v.mine && !v.burnt && !v.dead && v !== game.player.veh).slice(0, 12).map(v => ({ t: v.type, x: +v.x.toFixed(1), z: +v.z.toFixed(1), h: +v.h.toFixed(2), c: v.color })); }
+  update(dt) {
+    const P = game.player; for (const u of this.up) { u.t += dt; const k = clamp(u.t / .55, 0, 1); u.l.house.g.scale.y = k < 1 ? Math.max(.02, 1 + Math.pow(2, -8 * k) * Math.sin((k * 8 - .75) * 2.1) * -1.1 * (1 - k)) : 1; } this.up = this.up.filter(u => u.t < .55);
+    for (const l of game.world.lots) { const d = Math.hypot(l.x - P.x, l.z - P.z), v = d < (P.y > 40 ? 1600 : 700); l.sale.g.visible = l.sale.on && v; l.house.g.visible = l.house.on && v; }
+    if ((this.t -= dt) > 0) return; this.t = 1; for (const v of game.vehicles.list) { if (!v.wh.length) continue; const m = v.stolen && v !== P.veh && !v.mission && game.world.lots.some(l => this.has(l.id) && Math.abs(v.x - l.x) < l.w / 2 && Math.abs(v.z - l.z) < l.d / 2) ? 1 : 0; if (m && !v.mine) { v.mine = v.keep = 1; if (Math.hypot(v.x - P.x, v.z - P.z) < 30) game.ui.toast(`${v.T.name}を家にとめた。ずっと残る`, 'good'); } else if (!m && v.mine) v.mine = v.keep = 0; }
+    const n = this.cars().length; if (n !== this.n) { this.n = n; game.save(); }
+  }
+}

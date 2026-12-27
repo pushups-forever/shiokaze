@@ -8,13 +8,13 @@ const LAP = new THREE.CatmullRomCurve3([[-900, -330], [-1040, -330], [-1105, -39
 export const LAPS = LAP.getSpacedPoints(360), PAD = { x: -890, z: -379, w: 104, d: 46 };
 export const onTrack = (x, z, r = 9) => { if (z > -250 || x > -560) return false; if (Math.abs(x - PAD.x) < PAD.w / 2 + r - 8 && Math.abs(z - PAD.z) < PAD.d / 2 + r - 8 || Math.abs(x + 880) < r - 1 && z > -372) return true; for (const p of LAPS) if ((p.x - x) ** 2 + (p.z - z) ** 2 < r * r) return true; return false; };
 
-const TYPE = { '-6,1': 'lux', '-8,2': 'bank2', '-7,4': 'lot', '-9,1': 'park', '-9,3': 'hideout', '-5,4': 'hideout', '-6,5': 'paint', '-10,2': 'konbini', '-6,3': 'konbini', '-5,1': 'hideout' };
+const TYPE = { '-6,1': 'lux', '-8,2': 'bank2', '-7,4': 'lot', '-9,1': 'park', '-9,3': 'hideout', '-5,4': 'hideout', '-6,5': 'paint', '-10,2': 'konbini', '-6,3': 'konbini', '-5,1': 'hideout', '-7,3': 'bank4', '-8,4': 'lux3' };
 export function west(W) {
-  for (let i = WI0; i < WI1; i++) for (let j = 0; j < 6; j++) { const c = i >= -8 && i <= -6, t = TYPE[i + ',' + j] || (j === 0 || i === -10 && j < 4 ? 'res' : c && j >= 1 && j <= 4 ? 'down' : 'mid'); if (t === 'res' || t === 'park') W.green.add(i + ',' + j); W.block(i, j, t, { res: j === 0 || i === -10 && j < 4, tall: c && (j === 2 || j === 3), tree: 1, wire: i === -10 }); }
+  for (let i = WI0; i < WI1; i++) for (let j = 0; j < 6; j++) { const c = i >= -8 && i <= -6, t = TYPE[i + ',' + j] || (j === 0 || i === -10 && j < 4 ? 'res' : c && j >= 1 && j <= 4 ? 'down' : 'mid'); if (t === 'res' || t === 'park') W.green.set(i + ',' + j, t); W.block(i, j, t, { res: j === 0 || i === -10 && j < 4, tall: c && (j === 2 || j === 3), tree: 1, wire: i === -10 }); }
   bridge(W); circuit(W); const R = W.rng;
   for (let k = 0; k < 260; k++) { const x = R.range(-1190, -596), z = R.range(-660, 326); if (x > -1142 && x < -616 && Math.abs(z) < 262 || onTrack(x, z, 17) || Math.abs(z + 160) < 14 || W.base(x, z) < -.4) continue; W.tree(R() < .5 ? 'cedar' : 'round', x, z, R.range(.8, 1.6)); }
 }
-const ribbon = (W, pts, half, mat, y, uv = .5) => { // 中心線にそった帯
+export const ribbon = (W, pts, half, mat, y, uv = .5) => { // 中心線にそった帯
   const p = [], n = [], u = [], c = [], I = []; pts.forEach((q, i) => { const a = pts[Math.max(0, i - 1)], e = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(e.x - a.x, e.z - a.z) || 1, nx = -(e.z - a.z) / l, nz = (e.x - a.x) / l; for (const k of [-1, 1]) { const x = q.x + nx * half * k, z = q.z + nz * half * k; p.push(x, q.y + y, z); n.push(0, 1, 0); u.push(x * uv, z * uv); c.push(1, 1, 1); } if (i) { const o = i * 2; I.push(o - 2, o - 1, o, o, o - 1, o + 1); } });
   const m = new THREE.Mesh(Builder.toGeo({ p, n, u, c, i: I }), W.mats[mat].clone()); m.material.side = THREE.DoubleSide; m.receiveShadow = true; W.group.add(m); if (mat === 'asphalt') W.wetMats.push(m.material); return m;
 };
@@ -43,10 +43,15 @@ export function showroom(W, x, z, o) {
   for (const s of [-1, 1]) for (const k of [8, 18]) { b.box('glow', x + s * k, y + 5.45, zz, .4, .06, 14, { color: '#fff' }); b.at('plain', new THREE.CylinderGeometry(3, 3, .04, 36), x + s * (k - 1), y + .04, zz + 1, o.color); } W.lights.push([x - 11, zz, y + 5, 60], [x + 11, zz, y + 5, 60]);
   o.cars.forEach((type, k) => W.parking.push({ x: x + [-17, -7, 7, 17][k], z: zz + 1, h: [.5, .35, -.35, -.5][k], type, color: o.paint?.[k], show: 1 })); for (let k = -2; k <= 2; k++) W.parking.push({ x: x + k * 6, z: z + 23, h: 0, type: o.out[(k + 2) % o.out.length], show: 1 });
   W.solid('wood', x, y, zz - 7, 5, 1.05, .8, { color: '#3c3f42' }); b.box('plain', x, y + 1.05, zz - 7, 5.1, .05, .9, { color: '#f2ede2' }); W.places.push({ x, z: zz - 5.8, y, kind: 'cars', name: o.name, list: o.list, keeper: { x, z: zz - 8.2, h: 0 }, cd: 0, out: { x: x + 24, z: z + 27.5, h: Math.PI / 2 } }); W.dealers.push({ x, z: zz });
-  W.tower(x - 14, z - 17, 24, 20, R.range(18, 40), 0, 'N'); W.tower(x + 14, z - 17, 24, 20, R.range(18, 40), 3, 'N');
+  W.post(x, zz + 11.8, 8, 'cars'); W.tower(x - 14, z - 17, 24, 20, R.range(18, 40), 0, 'N'); W.tower(x + 14, z - 17, 24, 20, R.range(18, 40), 3, 'N');
 }
 export const SHOPS = {
   lux: { sign: 10, name: '黒潮オート', wall: '#767d84', color: '#15181b', cars: ['super', 'hyper', 'limo', 'super'], paint: ['#e0a81a', '#f2f3f3', '#101214', '#b3131f'], out: ['suv', 'limo', 'sports', 'suv', 'coupe'], list: ['suv', 'limo', 'super', 'hyper'] },
+  lux2: { sign: 20, name: '白鯨モータース', wall: '#e8edf0', color: '#1b4a6b', cars: ['hyper', 'suv', 'limo', 'coupe'], paint: ['#f2f5f7', '#1b4a6b', '#eef0f2', '#6fb3c9'], out: ['suv', 'super', 'coupe', 'limo', 'suv'], list: ['coupe', 'suv', 'limo', 'super', 'hyper'] },
+  lux3: { sign: 21, name: 'かぐや自動車', wall: '#cfc6dc', color: '#4a2f6b', cars: ['super', 'coupe', 'hyper', 'suv'], paint: ['#4a2f6b', '#f0d9a6', '#c9b8e6', '#1d1f24'], out: ['coupe', 'sports', 'super', 'suv', 'limo'], list: ['sports', 'coupe', 'suv', 'super', 'hyper'] },
+  lux4: { sign: 22, name: '龍宮スーパーカーズ', wall: '#5d7f82', color: '#0e4d52', cars: ['hyper', 'super', 'super', 'hyper'], paint: ['#0e8a8a', '#ffd86b', '#e2672d', '#f2f3f3'], out: ['super', 'sports', 'hyper', 'sports', 'super'], list: ['sports', 'super', 'hyper'] },
+  lux5: { sign: 23, name: '星浜インポート', wall: '#efe9e2', color: '#b3131f', cars: ['super', 'limo', 'suv', 'hyper'], paint: ['#b3131f', '#101214', '#2f5fa0', '#e9ebec'], out: ['limo', 'suv', 'coupe', 'suv', 'super'], list: ['suv', 'limo', 'coupe', 'super', 'hyper'] },
+  lux6: { sign: 24, name: 'ロイヤル金剛', wall: '#3a3d42', color: '#15181b', cars: ['limo', 'hyper', 'hyper', 'limo'], paint: ['#101214', '#d8b45a', '#b9c0c6', '#f2f3f3'], out: ['limo', 'super', 'limo', 'hyper', 'limo'], list: ['limo', 'super', 'hyper'] },
   lot: { sign: 11, name: 'カモメ中古車', wall: '#e9e4d4', color: '#1f7f9a', cars: ['coupe', 'sports', 'suv', 'coupe'], out: ['kei', 'sedan', 'coupe', 'truck', 'bike'], list: ['kei', 'sedan', 'coupe', 'sports', 'bike'] },
 };
 /* ---------- 隠れ場所 ---------- */

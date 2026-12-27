@@ -38,6 +38,7 @@ export function canvasTex(w, h, draw, opt = {}) {
 const _c = new THREE.Color(), _v = new THREE.Vector3(), _n = new THREE.Vector3(), _nm = new THREE.Matrix3();
 export const rgb = hex => { _c.set(hex); return [_c.r, _c.g, _c.b]; };
 
+function freed() { this.array = null; } // GPUへ送ったら手元の控えは捨てて、スマホのメモリを空ける
 // たくさんの箱や部品を、素材ごと・区画ごとに 1 つのメッシュへまとめる
 export class Builder {
   constructor(mats, chunk = 160) { this.mats = mats; this.chunk = chunk; this.b = new Map(); }
@@ -87,7 +88,7 @@ export class Builder {
   build(parent, noShadow = []) {
     for (const b of this.b.values()) {
       const m = new THREE.Mesh(Builder.toGeo(b), this.mats[b.mat]);
-      m.castShadow = !noShadow.includes(b.mat); m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = b.mat; parent.add(m);
+      m.geometry.computeBoundingSphere(); for (const a of [...Object.values(m.geometry.attributes), m.geometry.index]) a.onUpload(freed); m.castShadow = !noShadow.includes(b.mat); m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = b.mat; parent.add(m);
     }
     this.b.clear();
   }

@@ -1,8 +1,11 @@
 // 潮風市: 地形、道路、建物、自宅、空港、宝島
 import * as THREE from 'three';
 import { lobby, houseRoom, SHOPKIND } from './interior.js';
-import { NX, NZ, nodeX, nodeZ, blockX, blockZ, isNode, isBridge, NODES, bridgeY, inWest } from './grid.js';
+import { NX, NZ, CITIES, nodeX, nodeZ, blockX, blockZ, isNode, isBridge, NODES, bridgeY, cityAt } from './grid.js';
 import { west, showroom, SHOPS, garage, bin, bush } from './west.js';
+import { ISLES, south, isles } from './south.js';
+import { skyTower } from './skytower.js';
+import { lot } from './homes.js';
 import { clamp, lerp, smooth, seeded, fbm, noise, canvasTex, Builder, Colliders, loft, rand } from './util.js';
 
 export const SEA = -1.6, G = .15;                         // 海面と歩道の高さ
@@ -25,6 +28,7 @@ export const PATH = (() => {
 const rectD = (x, z, x0, x1, z0, z1) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1));
 function rawH(x, z) {
   const dx = x - ISLE.x, dz = z - ISLE.z, dr = Math.hypot(dx, dz);
+  if (z > 540 && x > -500) { const d = rectD(x, z, -440, 440, 600, 1235); return Math.max(-Math.max(0, d - 5) * (z > 1235 ? .06 : .16) + (d > 0 ? noise(x * .05, z * .05) * .5 * smooth(0, 20, d) : 0), -14); }
   if (dr < 420) {
     let h = 3 - Math.max(0, dr - 215) * .13;
     h += 42 * Math.exp(-((dx - 118) ** 2 + (dz + 88) ** 2) / 4200) + 14 * Math.exp(-((dx + 110) ** 2 + (dz + 110) ** 2) / 3000);
@@ -45,9 +49,9 @@ function rawH(x, z) {
   return Math.max(h, -14);
 }
 class Patch {
-  constructor(x0, z0, nx, nz, s) {
-    Object.assign(this, { x0, z0, nx, nz, s }); this.h = new Float32Array((nx + 1) * (nz + 1));
-    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) this.h[j * (nx + 1) + i] = rawH(x0 + i * s, z0 + j * s);
+  constructor(x0, z0, nx, nz, s, o = {}) {
+    Object.assign(this, { x0, z0, nx, nz, s, o, x1: x0 + nx * s, z1: z0 + nz * s }); const f = o.h || rawH; this.h = new Float32Array((nx + 1) * (nz + 1));
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) this.h[j * (nx + 1) + i] = f(x0 + i * s, z0 + j * s);
   }
   at(x, z) {
     const u = (x - this.x0) / this.s, v = (z - this.z0) / this.s; if (u < 0 || v < 0 || u >= this.nx || v >= this.nz) return -14;
@@ -57,14 +61,14 @@ class Patch {
   mesh(mat) {
     const P = [], C = [], U = [], I = [], w = this.nx + 1, c = new THREE.Color(), t = new THREE.Color();
     for (let j = 0; j <= this.nz; j++) for (let i = 0; i <= this.nx; i++) {
-      const x = this.x0 + i * this.s, z = this.z0 + j * this.s, h = this.h[j * w + i], city = Math.abs(z) < 238 && (Math.abs(x) < 318 || x > -1118 && x < -642);
+      const x = this.x0 + i * this.s, z = this.z0 + j * this.s, h = this.h[j * w + i], city = !!cityAt(x, z, -9);
       P.push(x, city ? h - .6 : h, z); U.push(x / 3, z / 3);
       const sl = Math.hypot(this.at(x + 4, z) - this.at(x - 4, z), this.at(x, z + 4) - this.at(x, z - 4)) / 8, n = fbm(x * .03, z * .03);
       c.set('#5f8038').lerp(t.set('#7f9444'), n);
       if (h > 5) c.lerp(t.set('#3b5b2c'), smooth(5, 22, h) * .8);
       c.lerp(t.set('#7d766a'), smooth(.55, .95, sl));
-      const sand = Math.max(1 - smooth(-.6, .15, h - n * .3), (z > 254 && z < 420 && x < 380 && x > -380) ? smooth(254, 262, z) : 0, (z > 900 && h < 2.2 + n * .7) ? 1 : 0);
-      c.lerp(t.set('#dcc794'), sand); if (h < SEA) c.lerp(t.set('#41695f'), smooth(0, 8, SEA - h));
+      const sand = this.o.sand ? this.o.sand(x, z, h, n) : Math.max(1 - smooth(-.6, .15, h - n * .3), (z > 254 && z < 420 && x < 380 && x > -380) ? smooth(254, 262, z) : 0, z > 1212 && x > -420 && x < 420 ? smooth(1212, 1220, z) : 0, (z > 900 && h < 2.2 + n * .7) ? 1 : 0);
+      c.lerp(t.set('#dcc794'), sand); if (this.o.paint) this.o.paint(c, t, x, z, h, n); if (h < SEA) c.lerp(t.set('#41695f'), smooth(0, 8, SEA - h));
       C.push(c.r, c.g, c.b);
     }
     for (let j = 0; j < this.nz; j++) for (let i = 0; i < this.nx; i++) { const a = j * w + i; if (Math.max(this.h[a], this.h[a + 1], this.h[a + w], this.h[a + w + 1]) <= -13.9) continue; I.push(a, a + w, a + 1, a + 1, a + w, a + w + 1); }
@@ -115,8 +119,8 @@ const V_SIGNS = ['居酒屋', '麻雀', 'カラオケ', '焼き鳥', 'ホテル'
 const SCOL = [['#c8302a', '#fff'], ['#f5f0e4', '#1c2a55'], ['#17695f', '#fff4d8'], ['#f3b61f', '#2a1a10'], ['#22335f', '#ffe27a'], ['#fff', '#c8302a'], ['#7a2f5e', '#fff'], ['#efe4cc', '#6b2b16']];
 const signsH = () => canvasTex(1024, 1024, g => { H_SIGNS.forEach((t, k) => { const x = (k % 2) * 512, y = Math.floor(k / 2) * 128, c = SCOL[(k * 3) % 8]; g.fillStyle = c[0]; g.fillRect(x, y, 512, 128); g.strokeStyle = c[1]; g.lineWidth = 5; g.strokeRect(x + 9, y + 9, 494, 110); g.fillStyle = c[1]; g.font = `74px ${JP}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x + 256, y + 68, 460); }); }, { repeat: false });
 const signsV = () => canvasTex(1024, 1024, g => { V_SIGNS.forEach((t, k) => { const x = (k % 8) * 128, y = Math.floor(k / 8) * 512, c = SCOL[(k * 5 + 2) % 8], n = [...t]; g.fillStyle = c[0]; g.fillRect(x, y, 128, 512); g.strokeStyle = c[1]; g.lineWidth = 4; g.strokeRect(x + 7, y + 7, 114, 498); g.fillStyle = c[1]; g.textAlign = 'center'; g.textBaseline = 'middle'; const s = Math.min(92, 460 / n.length); g.font = `${s}px ${JP}`; n.forEach((ch, i) => g.fillText(ch === 'ー' ? '｜' : ch, x + 64, y + 256 + (i - (n.length - 1) / 2) * s * 1.06)); }); }, { repeat: false });
-const BIG = ['ナギマート', '潮風銀行', '潮風警察署', '潮風病院', 'ゲンさんの車庫', '塗装のヌリカエ', '真鯛モーターズ', '潮風空港', '潮風神社', '宝島', '黒潮オート', 'カモメ中古車', '月見信用金庫', '貸しガレージ', 'ツキミサーキット'];
-const BIGC = [['#ffffff', '#0d7a6b'], ['#12304f', '#f1e3bd'], ['#e9ecef', '#1b2c4f'], ['#ffffff', '#c22f2f'], ['#e2a11a', '#231a12'], ['#e4572e', '#ffffff'], ['#b0202a', '#ffffff'], ['#14507a', '#ffffff'], ['#a3261c', '#ffe9b8'], ['#5b3b1c', '#ffe08a'], ['#111416', '#e8c46a'], ['#1f7f9a', '#ffffff'], ['#3b2a5c', '#ffe9a8'], ['#39464b', '#ffd34a'], ['#d2382a', '#ffffff']];
+const BIG = ['ナギマート', '潮風銀行', '潮風警察署', '潮風病院', 'ゲンさんの車庫', '塗装のヌリカエ', '真鯛モーターズ', '潮風空港', '潮風神社', '宝島', '黒潮オート', 'カモメ中古車', '月見信用金庫', '貸しガレージ', 'ツキミサーキット', '黒船銀行', 'うさぎ銀行', '星浜中央銀行', 'みなと信託銀行', 'きんとき銀行', '白鯨モータース', 'かぐや自動車', '龍宮スーパーカーズ', '星浜インポート', 'ロイヤル金剛', 'スカイタワー星浜', '売地 ナギ不動産', '椰子ノ島リゾート', '火の島温泉'];
+const BIGC = [['#ffffff', '#0d7a6b'], ['#12304f', '#f1e3bd'], ['#e9ecef', '#1b2c4f'], ['#ffffff', '#c22f2f'], ['#e2a11a', '#231a12'], ['#e4572e', '#ffffff'], ['#b0202a', '#ffffff'], ['#14507a', '#ffffff'], ['#a3261c', '#ffe9b8'], ['#5b3b1c', '#ffe08a'], ['#111416', '#e8c46a'], ['#1f7f9a', '#ffffff'], ['#3b2a5c', '#ffe9a8'], ['#39464b', '#ffd34a'], ['#d2382a', '#ffffff'], ['#1d1f24', '#e9d9a6'], ['#f6e7ec', '#a8325a'], ['#0f3d5c', '#ffffff'], ['#1c6b5a', '#fff4d8'], ['#c99a1f', '#3a1410'], ['#f2f5f7', '#1b4a6b'], ['#4a2f6b', '#ffe9a8'], ['#0e4d52', '#ffd86b'], ['#b3131f', '#ffffff'], ['#15181b', '#d8b45a'], ['#1b3444', '#dff1ff'], ['#e2672d', '#ffffff'], ['#f7f2e6', '#1f7f9a'], ['#7a2a1a', '#ffe0b0']];
 const signsB = () => canvasTex(1024, 128 * BIG.length, g => BIG.forEach((t, k) => { const y = k * 128; g.fillStyle = BIGC[k][0]; g.fillRect(0, y, 1024, 128); if (!k) { g.fillStyle = '#f08a24'; g.fillRect(0, y, 1024, 18); g.fillStyle = '#0d7a6b'; g.fillRect(0, y + 104, 1024, 24); } g.fillStyle = BIGC[k][1]; g.font = `84px ${JP}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 512, y + 64, 980); }), { repeat: false });
 const shopTex = () => canvasTex(1024, 256, (g) => { for (let k = 0; k < 4; k++) { const x = k * 256; g.fillStyle = '#3a3a3c'; g.fillRect(x, 0, 256, 256); const q = g.createLinearGradient(0, 60, 0, 236); q.addColorStop(0, '#5d6f78'); q.addColorStop(1, '#27323a'); g.fillStyle = q; g.fillRect(x + 8, 60, 150, 176); g.fillStyle = k % 2 ? '#8b9298' : '#4b5b63'; g.fillRect(x + 168, 60, 80, 188); if (k % 2) { g.fillStyle = 'rgba(0,0,0,.25)'; for (let i = 0; i < 16; i++) g.fillRect(x + 168, 62 + i * 12, 80, 3); } g.fillStyle = ['#d8b27a', '#c56c5a', '#e8e0d0', '#7ba08c'][k]; for (let i = 0; i < 5; i++) g.fillRect(x + 16 + i * 28, 168 + (i % 3) * 8, 20, 62); } });
 
@@ -140,20 +144,22 @@ const TREES = () => ({
 });
 
 /* ---------- 街をつくる ---------- */
+const SMALL = new Set(['mark', 'glow', 'glass', 'dark', 'wood', 'signH', 'signV', 'shop', 'pave', 'grass', ...'gyr'.split('').flatMap(c => ['s' + c + 0, 's' + c + 1])]); // 遠くでは見えない細かい物
+export const BANKS = { bank: [1, '潮風銀行'], bank2: [12, '月見信用金庫'], bank3: [15, '黒船銀行'], bank4: [16, 'うさぎ銀行'], bank5: [17, '星浜中央銀行'], bank6: [18, 'みなと信託銀行'], bank7: [19, 'きんとき銀行'] };
 export class World {
   constructor(scene, quality) {
     this.scene = scene; this.col = new Colliders(); this.group = new THREE.Group(); scene.add(this.group);
-    this.parking = []; this.shops = []; this.atms = []; this.vending = []; this.props = []; this.lampPos = []; this.planes = []; this.paintShops = []; this.rng = seeded(20); this.wires = []; this.trees = { round: [], cedar: [], palm: [], bush: [] }; this.hides = []; this.vaults = []; this.dealers = []; this.green = new Set(); this.wetMats = [];
-    this.main = new Patch(-560, -860, 180, 170, 8); this.west = new Patch(-1264, -720, 88, 140, 8); this.isle = new Patch(ISLE.x - 400, ISLE.z - 400, 100, 100, 8);
-    this.places = []; this.lights = []; this.boats = []; this.signNames = H_SIGNS; this.materials(); const b = this.b = new Builder(this.mats); this.bi = new Builder(this.mats, 48); this.quality = quality;
-    this.group.add(this.main.mesh(this.mats.terrain), this.west.mesh(this.mats.terrain), this.isle.mesh(this.mats.terrain));
-    this.roads(); this.city(); this.airport(); this.coast(); this.piers(); this.mountain(); this.treasure(); west(this);
-    b.build(this.group, ['asphalt', 'pave', 'mark', 'grass', 'glow', 'signH', 'signV', 'signB', 'concrete', ...'gyr'.split('').flatMap(c => ['s' + c + 0, 's' + c + 1])]);
-    // 内装は近づいたときだけ描く
-    this.inner = new THREE.Group(); this.bi.build(this.inner, Object.keys(this.mats)); this.group.add(this.inner); for (const m of this.inner.children) { m.geometry.computeBoundingSphere(); m.userData.c = m.geometry.boundingSphere; m.visible = false; }
+    this.parking = []; this.shops = []; this.atms = []; this.vending = []; this.props = []; this.lampPos = []; this.planes = []; this.paintShops = []; this.rng = seeded(20); this.wires = []; this.trees = { round: [], cedar: [], palm: [], bush: [] }; this.hides = []; this.vaults = []; this.dealers = []; this.green = new Map(); this.wetMats = []; this.guards = []; this.baths = []; this.lots = [];
+    this.main = new Patch(-560, -860, 180, 170, 8); this.west = new Patch(-1264, -720, 88, 140, 8); this.isle = new Patch(ISLE.x - 400, ISLE.z - 400, 100, 100, 8); this.southP = new Patch(-560, 548, 140, 104, 8); this.patches = [this.main, this.west, this.isle, this.southP, ...ISLES.map(q => q.patch = new Patch(q.x - q.r, q.z - q.r, Math.ceil(q.r * 2 / q.s), Math.ceil(q.r * 2 / q.s), q.s, q))];
+    this.places = []; this.lights = []; this.boats = []; this.signNames = H_SIGNS; this.materials(); const b = this.b = new Builder(this.mats, 240); this.bi = new Builder(this.mats, 48); this.quality = quality;
+    for (const p of this.patches) this.group.add(p.mesh(this.mats.terrain));
+    this.inner = new THREE.Group(); this.group.add(this.inner); const flat = ['asphalt', 'pave', 'mark', 'grass', 'glow', 'signH', 'signV', 'signB', 'concrete', ...'gyr'.split('').flatMap(c => ['s' + c + 0, 's' + c + 1])];
+    const flush = () => { b.build(this.group, flat); this.bi.build(this.inner, Object.keys(this.mats)); }; // 街ごとに区切って作り、使うメモリの山を低くする
+    this.roads(); this.city(); this.airport(); this.coast(); this.piers(); this.mountain(); this.treasure(); flush(); west(this); flush(); south(this); isles(this); flush();
+    for (const m of this.inner.children) { m.userData.c = m.geometry.boundingSphere; m.visible = false; } // 内装は近づいたときだけ描く
     this.finish();
   }
-  showInner(x, y, z, q = 2) { for (const m of this.inner.children) { const c = m.userData.c; m.visible = y < 45 && Math.hypot(c.center.x - x, c.center.z - z) < c.radius + 48; } this.far ||= this.group.children.filter(m => m.isMesh && !m.isInstancedMesh && m !== this.sea && !m.userData.skip).map(m => { m.geometry.computeBoundingSphere(); return [m, m.geometry.boundingSphere]; }); const D = y > 40 ? 3400 : q < 2 ? 850 : 1150; for (const [m, s] of this.far) m.visible = Math.hypot(s.center.x - x, s.center.z - z) < s.radius + D; }
+  showInner(x, y, z, q = 2) { for (const m of this.inner.children) { const c = m.userData.c; m.visible = y < 45 && Math.hypot(c.center.x - x, c.center.z - z) < c.radius + 48; } this.far ||= this.group.children.filter(m => m.isMesh && !m.isInstancedMesh && m !== this.sea && !m.userData.skip).map(m => { m.geometry.boundingSphere || m.geometry.computeBoundingSphere(); return [m, m.geometry.boundingSphere]; }); const D = y > 40 ? (q < 2 ? 1800 : 3400) : q < 2 ? 850 : 1150; this.sky?.show(x, y, z); const D2 = y > 40 ? D * .6 : 380; for (const [m, s] of this.far) m.visible = Math.hypot(s.center.x - x, s.center.z - z) < s.radius + (SMALL.has(m.name) ? D2 : D); }
   materials() {
     const std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, ...o }), basic = o => new THREE.MeshBasicMaterial({ vertexColors: true, ...o });
     const grain = speckle('#f4f4f4', .05), asp = speckle('#66676a', .16, 16000), pv = canvasTex(256, 256, g => { g.fillStyle = '#b4afa6'; g.fillRect(0, 0, 256, 256); for (let j = 0; j < 8; j++) for (let i = 0; i < 4; i++) { const v = 165 + Math.random() * 24; g.fillStyle = `rgb(${v},${v - 4},${v - 11})`; g.fillRect(i * 64 + (j % 2) * 32 + 1, j * 32 + 1, 62, 30); } });
@@ -173,13 +179,13 @@ export class World {
   }
   // 地形だけの高さ。橋は y が路面より下なら海底を返す
   base(x, z, y = 1e9) {
-    const br = bridgeY(x, z); if (br !== null && y > br - 1.2) return br; let h;
-    if (x > -327 && x < 327 && z > -247 && z < 247) { const u = ((x + 320) % 80 + 80) % 80 - 40, v = ((z + 240) % 80 + 80) % 80 - 40; h = Math.abs(u) < 33 && Math.abs(v) < 33 && Math.abs(x) < 320 && Math.abs(z) < 240 ? G : 0; }
-    else if (x < -320 && x > -396 && z > -40 && z < 247) h = 0;
-    else if (inWest(x, z)) { const u = ((x + 320) % 80 + 80) % 80 - 40, v = ((z + 240) % 80 + 80) % 80 - 40; h = Math.abs(u) < 33 && Math.abs(v) < 33 && x > -1120 && x < -640 && Math.abs(z) < 240 ? G : 0; }
-    else h = z > 900 ? this.isle.at(x, z) : x < -560 ? this.west.at(x, z) : this.main.at(x, z);
+    const br = bridgeY(x, z); if (br !== null && y > br - 1.2) return br;
+    const c = cityAt(x, z); if (c) { const u = ((x + 320) % 80 + 80) % 80 - 40, v = ((z + 240) % 80 + 80) % 80 - 40; return Math.abs(u) < 33 && Math.abs(v) < 33 && x > c.x0 + 7 && x < c.x1 - 7 && z > c.z0 + 7 && z < c.z1 - 7 ? G : 0; }
+    if (x < -320 && x > -396 && z > -40 && z < 247) return 0;
+    const p = this.patch(x, z), h = p ? p.at(x, z) : -14;
     return h;
   }
+  patch(x, z) { for (const p of this.patches) if (x >= p.x0 && x < p.x1 && z >= p.z0 && z < p.z1) return p; return null; }
   // 地面の高さ。y を渡すと、その高さから乗れる屋根や床も見る
   ground(x, z, y = 1e9) {
     let h = this.base(x, z, y);
@@ -189,7 +195,7 @@ export class World {
   flat(mat, x, z, w, d, y, color, u = .12) { this.b.box(mat, x, y - .02, z, w, .02, d, { faces: 'Y', color, u, v: u }); }
   solid(mat, x, y, z, w, h, d, o = {}) { this.b.box(mat, x, y, z, w, h, d, o); this.col.box(x, z, w, d, y, y + h, o.tag); }
   roads() {
-    const b = this.b; this.flat('asphalt', 0, 0, 654, 494, 0, '#fff', .5); this.flat('asphalt', -880, 0, 494, 494, 0, '#fff', .5);
+    const b = this.b; for (const c of CITIES) this.flat('asphalt', (c.x0 + c.x1) / 2, (c.z0 + c.z1) / 2, c.x1 - c.x0, c.z1 - c.z0, 0, '#fff', .5);
     for (const [i, j] of NODES) { if (isBridge(i, j)) continue;
       const x = nodeX(i), z = nodeZ(j);
       for (const [dx, dz] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
@@ -252,7 +258,7 @@ export class World {
   }
   // 中に入れる建物の外側（南向き）
   room(x, z, w, d, h, o) {
-    const T = .24, X = w / 2, Z = d / 2, b = this.b, y = G; b.box(o.floorMat || 'concrete', x, y, z, w, .03, d, { faces: 'Y', color: o.floor || '#fff', u: .35, v: .35 });
+    const T = .24, X = w / 2, Z = d / 2, b = this.b, y = o.y ?? G; b.box(o.floorMat || 'concrete', x, y, z, w, .03, d, { faces: 'Y', color: o.floor || '#fff', u: .35, v: .35 });
     const W = (px, pz, a, c, y0 = 0, hh = h) => { this.solid('plain', px, y + y0, pz, a, hh, c, { color: o.wall }); };
     W(x, z - Z, w, T); if (o.sideWin) for (const s of [-1, 1]) { W(x + s * X, z - d * .28, T, d * .44); W(x + s * X, z + d * .3, T, d * .4); W(x + s * X, z - .02 * d, T, d * .24, 0, 1); W(x + s * X, z - .02 * d, T, d * .24, 2.2, h - 2.2); this.solid('glass', x + s * X, y + 1, z - .02 * d, .06, 1.2, d * .24); } else for (const s of [-1, 1]) W(x + s * X, z, T, d);
     const dx = o.door || 0, dw = o.doorW || 1.8, f = z + Z, L = x + dx - dw / 2 - (x - X), Rr = x + X - (x + dx + dw / 2);
@@ -295,9 +301,9 @@ export class World {
 
   city() {
     const R = this.rng, b = this.b; 
-    const special = { '1,1': 'home', '4,2': 'bank', '3,3': 'police', '5,3': 'hospital', '4,1': 'park', '6,2': 'dealer', '0,3': 'genzo', '0,2': 'port', '0,4': 'port', '0,5': 'port', '2,1': 'konbini', '5,1': 'konbini', '2,4': 'konbini', '6,3': 'konbini', '1,3': 'paint', '6,4': 'paint', '7,3': 'lot', '2,3': 'lux', '7,5': 'hideout', '1,5': 'hideout' };
+    const special = { '1,1': 'home', '4,2': 'bank', '3,3': 'police', '5,3': 'hospital', '4,1': 'park', '6,2': 'dealer', '0,3': 'genzo', '0,2': 'port', '0,4': 'port', '0,5': 'port', '2,1': 'konbini', '5,1': 'konbini', '2,4': 'konbini', '6,3': 'konbini', '1,3': 'paint', '6,4': 'paint', '7,3': 'lot', '2,3': 'lux', '7,5': 'hideout', '1,5': 'hideout', '2,0': 'lots', '3,0': 'mansion', '5,2': 'bank3', '1,4': 'lux2' };
     for (let i = 0; i < 8; i++) for (let j = 0; j < 6; j++) {
-      const t = special[i + ',' + j] || (j < 2 ? 'res' : (i >= 2 && i <= 6 && j <= 3) ? 'down' : 'mid'); this.block(i, j, t, { res: j < 2, tall: i === 4 || i === 3, tree: j >= 2 && i > 0, wire: j < 2 || i === 1 });
+      const t = special[i + ',' + j] || (j < 2 ? 'res' : (i >= 2 && i <= 6 && j <= 3) ? 'down' : 'mid'); if (t === 'res' || t === 'park' || t === 'home') this.green.set(i + ',' + j, t); this.block(i, j, t, { res: j < 2, tall: i === 4 || i === 3, tree: j >= 2 && i > 0, wire: j < 2 || i === 1 });
     }
   }
   block(i, j, t, o) {
@@ -310,10 +316,12 @@ export class World {
       else if (t === 'home') { houses([-1]); this.home(); this.house(x + 21.7, z + 14.5, 1); this.house(x - 22.4, z + 14.5, 1); }
       else if (t === 'konbini') { o.res ? houses([-1]) : this.towerRow(x, z - 15, R); this.konbini(x - 14, z + 10); this.tower(x + 17, z + 14, 20, 24, 20, 2, 'S'); }
       else if (t === 'park') this.park(x, z); else if (t === 'port') this.port(x, z);
-      else if (SHOPS[t]) showroom(this, x, z, SHOPS[t]);
+      else if (SHOPS[t]) showroom(this, x, z, SHOPS[t]); else if (t === 'mansion' || t === 'palace') lot(this, t, x, z); else if (t === 'lots') { lot(this, 'cottage', x - 14.6, z, 27, 56); lot(this, 'modern', x + 14.6, z, 27, 56); }
+      else if (t === 'sky') skyTower(this, x, z);
       else if (t === 'hideout') { garage(this, x - 14, z + 11); this.tower(x + 13, z + 12, 26, 28, R.range(12, 24), 1, 'S'); this.towerRow(x, z - 17, R); }
-      else if (t === 'bank' || t === 'bank2') {
-        this.room(x, z + 8, 30, 26, 5.4, { wall: '#d9d2c2', floor: '#e8ded0', glassFront: true, doorW: 3.4, ceil: '#f4efe2' }); this.b.box('f0', x, G + 5.6, z + 8, 30, 44.2, 26, { faces: 'xXzZ', u: 1 / 25.6, v: 1 / 27.2, color: '#e8e2d2' }); b.box('concrete', x, G + 49.8, z + 8, 30.6, .8, 26.6, { color: '#ddd' }); this.col.box(x, z + 8, 30, 26, G + 5.6, G + 50.6); this.sign('signB', t === 'bank' ? 1 : 12, x, G + 3.9, z + 21.4, 13, 1.7); const nm = t === 'bank' ? '潮風銀行' : '月見信用金庫'; this.vaults.push({ x, z: z - 1.6, cd: 0, name: nm }); if (t !== 'bank') this.lights.push([x, z + 8, G + 4.6, 80]); for (const s of [-1, 1]) this.places.push({ x: x + s * 8.6, z: z + 2.6, y: G, kind: 'teller', name: nm, cd: 0, keeper: { x: x + s * 8.6, z: z - .3, h: 0 } });
+      else if (BANKS[t]) {
+        const [sg, nm] = BANKS[t]; this.post(x, z + 22.8, 3.6, 'bank');
+        this.room(x, z + 8, 30, 26, 5.4, { wall: '#d9d2c2', floor: '#e8ded0', glassFront: true, doorW: 3.4, ceil: '#f4efe2' }); this.b.box('f0', x, G + 5.6, z + 8, 30, 44.2, 26, { faces: 'xXzZ', u: 1 / 25.6, v: 1 / 27.2, color: '#e8e2d2' }); b.box('concrete', x, G + 49.8, z + 8, 30.6, .8, 26.6, { color: '#ddd' }); this.col.box(x, z + 8, 30, 26, G + 5.6, G + 50.6); this.sign('signB', sg, x, G + 3.9, z + 21.4, 13, 1.7); this.vaults.push({ x, z: z - 1.6, cd: 0, name: nm }); if (t !== 'bank') this.lights.push([x, z + 8, G + 4.6, 80]); for (const s of [-1, 1]) this.places.push({ x: x + s * 8.6, z: z + 2.6, y: G, kind: 'teller', name: nm, cd: 0, keeper: { x: x + s * 8.6, z: z - .3, h: 0 } });
         for (const s of [-1, 1]) for (const k of [0, 1]) { b.at('concrete', cyl(.5, .6, 5.4, 16), x + s * 8, G, z + 2 + k * 11, '#efe8d8'); this.col.box(x + s * 8, z + 2 + k * 11, 1, 1, 0, 5); }
         for (const s of [-1, 1]) { this.solid('wood', x + s * 8.6, G, z + 1, 11, 1.1, .8, { color: '#7a4f30' }); this.solid('plain', x + s * 9.3, G, z - 1.6, 11.4, 5.4, .3, { color: '#c4bba6' }); }
         b.at('metal', new THREE.TorusGeometry(2, .35, 10, 28), x, G + 2, z - 4.6, '#aeb6ba'); b.at('metal', new THREE.CylinderGeometry(1.7, 1.7, .5, 28).rotateX(Math.PI / 2), x, G + 2, z - 4.8, '#ccd2d4'); b.at('metal', new THREE.TorusGeometry(.6, .07, 8, 20), x, G + 2, z - 4.4, '#d8b45a'); for (let k = 0; k < 3; k++) b.at('metal', new THREE.BoxGeometry(1.3, .08, .08), x, G + 2, z - 4.4, '#d8b45a', 0, 1, 1, 1, 0, k * Math.PI / 3);
@@ -321,15 +329,22 @@ export class World {
       }
       else if (t === 'police') { this.tower(x, z - 8, 40, 30, 22, 1, 'x', 'police'); this.sign('signB', 2, x, G + 5, z + 7.2, 14, 1.8); b.box('glow', x, G + 7.3, z + 7.5, .8, .8, .3, { color: '#ffcf4a' }); for (let k = -2; k <= 2; k++) this.parking.push({ x: x + k * 5 + 12, z: z + 17, h: 0, police: 1 }); }
       else if (t === 'hospital') { this.tower(x, z - 9, 46, 28, 28, 2, 'x', 'hospital'); this.sign('signB', 3, x, G + 5, z + 5.2, 14, 1.8); b.box('glow', x, G + 9, z + 5.3, 3, .9, .2, { color: '#e0453c' }); b.box('glow', x, G + 7.95, z + 5.3, .9, 3, .2, { color: '#e0453c' }); for (let k = -3; k <= 3; k++) this.parking.push({ x: x + k * 5, z: z + 16, h: 0 }); }
-      else if (t === 'dealer') { this.room(x, z + 6, 34, 16, 5, { wall: '#e8e8e6', floor: '#d6d8da', glassFront: true, doorW: 6 }); this.sign('signB', 6, x, G + 5, z + 14.3, 18, 1.9); b.box('plain', x, G + 5.2, z + 6, 34.4, 1.6, 16.4, { color: '#b0202a' }); for (const s of [-1, 1]) this.parking.push({ x: x + s * 10, z: z + 6, h: s * .4, type: 'sports', color: s > 0 ? '#c3141f' : '#e9eaec', dealer: 1 }); for (let k = -2; k <= 2; k++) this.parking.push({ x: x + k * 5.5, z: z + 22, h: 0, type: ['sedan', 'kei', 'sports', 'sedan', 'kei'][k + 2] }); this.tower(x - 14, z - 17, 24, 20, 30, 0, 'N'); this.tower(x + 14, z - 17, 24, 20, 38, 3, 'N'); }
+      else if (t === 'dealer') { this.post(x, z + 15.6, 4.4, 'cars'); this.room(x, z + 6, 34, 16, 5, { wall: '#e8e8e6', floor: '#d6d8da', glassFront: true, doorW: 6 }); this.sign('signB', 6, x, G + 5, z + 14.3, 18, 1.9); b.box('plain', x, G + 5.2, z + 6, 34.4, 1.6, 16.4, { color: '#b0202a' }); for (const s of [-1, 1]) this.parking.push({ x: x + s * 10, z: z + 6, h: s * .4, type: 'sports', color: s > 0 ? '#c3141f' : '#e9eaec', dealer: 1 }); for (let k = -2; k <= 2; k++) this.parking.push({ x: x + k * 5.5, z: z + 22, h: 0, type: ['sedan', 'kei', 'sports', 'sedan', 'kei'][k + 2] }); this.tower(x - 14, z - 17, 24, 20, 30, 0, 'N'); this.tower(x + 14, z - 17, 24, 20, 38, 3, 'N'); }
       else if (t === 'genzo') { this.room(x, z + 6, 22, 14, 5.2, { wall: '#8f7d62', floor: '#a9a59c', doorW: 9, ceil: '#8f8f8a' }); this.roof(x, G + 5.4, z + 6, 22, 14, 2.6, '#a8513a'); this.sign('signB', 4, x, G + 4, z + 13.3, 12, 1.5); this.genzo = { x: x, z: z + 8 }; this.port(x, z - 16, 1); for (let k = 0; k < 5; k++) b.at('plain', new THREE.TorusGeometry(.32, .13, 8, 16).rotateX(Math.PI / 2), x - 9, G + .13 + k * .25, z + 1.5, '#232323'); this.solid('wood', x + 9.6, G, z + 5, 1.4, .95, 6, { color: '#6d5238' }); }
       else if (t === 'paint') { const px = x - 12, pz = z + 10; this.room(px, pz, 12, 14, 4.6, { wall: '#e4572e', floor: '#8f9294', doorW: 7.5, ceil: '#ddd' }); this.sign('signB', 5, px, G + 4.6, pz + 7.3, 11, 1.4); this.paintShops.push({ x: px, z: pz + 1 }); this.tower(x + 15, z + 12, 24, 28, 18, 3, 'S', 'gun'); this.towerRow(x, z - 17, R); }
       // 街灯・並木・小物
       const { tree, wire } = o;
       for (const [ex, ez, ry] of [[0, 1, 0], [0, -1, Math.PI], [1, 0, Math.PI / 2], [-1, 0, -Math.PI / 2]]) for (const o of [-22, 0, 22]) { const px = x + ex * 32 + ez * o, pz = z + ez * 32 + ex * o; if (o) this.lamp(px, pz, ry); if (tree && t !== 'port' && Math.abs(o) === 22) this.tree('round', px + ez * 9 * -Math.sign(o), pz + ex * 9 * -Math.sign(o), R.range(.8, 1.1)); if (R() < .4) this.prop(R.pick(['bin', 'cone', 'hyd', 'bin']), px + ez * 4, pz + ex * 4, R() * 6); }
-      if (t !== 'port' && t !== 'park' && t !== 'home' && t !== 'genzo' && R() < .7) this.vend(x + (R() < .5 ? -29.6 : 29.6), z + 29.4, 0);
+      if (t !== 'port' && t !== 'park' && t !== 'home' && t !== 'genzo' && !['mansion', 'palace', 'lots', 'sky'].includes(t) && R() < .7) this.vend(x + (R() < .5 ? -29.6 : 29.6), z + 29.4, 0);
       if (wire) for (let k = 0; k < 2; k++) { const px = x - 31.6, pz = z - 26 + k * 48; b.at('concrete', cyl(.13, .2, 9.5, 8), px, G, pz, '#9b978e'); b.box('metal', px, 8.6, pz, 2, .12, .12, { color: '#7d7a72' }); b.at('metal', cyl(.28, .28, .9, 10), px + .45, 6.7, pz, '#a9aaa4'); this.col.box(px, pz, .4, .4, 0, 9); this.wires.push([px, 8.7, pz, pz + (k ? 32 : 48)]); }
     }
+  }
+  post(x, z, s, kind) { for (const k of [-1, 1]) this.guards.push({ x: x + k * s, z, h: 0, kind, cx: x }); } // 警備員を2人立たせる
+  treeGeo(k) { return (this.tg ||= TREES())[k]; }
+  // 地面の上に作るプール。まわりがデッキ、南北に階段
+  pool(x, z, w, d, y, col, deck = .7) {
+    const b = this.b, h = 1.1, W = w - deck * 2, D = d - deck * 2; for (const s of [-1, 1]) { this.solid('wood', x + s * (w - deck) / 2, y, z, deck, h, d, { color: col }); this.solid('wood', x, y, z + s * (d - deck) / 2, W, h, deck, { color: col }); for (const k of [1, 2]) this.solid('wood', x, y, z + s * (d / 2 + .25 + (2 - k) * .5), 3.4, k * .37, .5, { color: col }); }
+    for (const k of [1, 2]) this.solid('plain', x, y, z + D / 2 - .25 - (2 - k) * .5, 3, k * .37, .5, { color: '#e8f3f5' }); b.box('plain', x, y + .03, z, W, .02, D, { faces: 'Y', color: '#8fd3df' }); b.box('water2', x, y + .92, z, W, .02, D, { faces: 'Y', color: '#a8f0ff' }); for (const s of [-1, 1]) b.box('glow', x + s * (W / 2 - .05), y + .98, z, .06, .05, D, { color: '#c8f6ff' }); this.baths.push({ x, z, w: W, d: D, y, top: y + .94 });
   }
   towerRow(x, z, R) { for (let a = 0; a < 3; a++) this.tower(x - 19.3 + a * 19.3, z, 17, 22, R.range(10, 24), R.int(1, 3), 'N'); }
   park(x, z) {
@@ -346,10 +361,11 @@ export class World {
     for (const z of [30, 150]) { const x = -378; for (const s of [-1, 1]) for (const t of [-1, 1]) { this.solid('metal', x + s * 9, 0, z + t * 8, 1.4, 26, 1.4, { color: '#c9432f' }); } for (const t of [-1, 1]) b.box('metal', x - 14, 26, z + t * 8, 62, 1.8, 1.4, { color: '#e9e6de' }); for (const s of [-1, 1]) b.box('metal', x + s * 9, 25, z, 1.4, 1.6, 17, { color: '#c9432f' }); b.box('plain', x - 24, 23, z, 4, 3, 12, { color: '#3b4a55' }); }
     // 貨物船
     b.box('metal', -440, -5, 90, 24, 11, 120, { color: '#27405a' }); b.box('metal', -440, -5, 90, 24.2, 3.8, 120.2, { color: '#a5382b' }); b.box('plain', -440, 6, 138, 20, 12, 12, { color: '#ece7db' }); b.box('dark', -440, 14, 131.9, 19, 2, .3, { color: '#33434c' }); for (let k = 0; k < 24; k++) b.box('metal', -447 + (k % 3) * 7, 6 + Math.floor(k / 12) * 2.6, 42 + (Math.floor(k / 3) % 4) * 20, 6, 2.5, 12, { color: ['#b8432f', '#2e6b8a', '#d9a02b', '#4d7a4a'][k % 4] }); this.col.box(-440, 90, 24, 120, -5, 6);
-    for (let x = -300; x < 320; x += 17) this.tree('palm', x + this.rng.range(-3, 3), 258 + this.rng.range(-3, 3), this.rng.range(.9, 1.25)); for (let k = 0; k < 16; k++) { const x = -280 + k * 37, z = 278 + this.rng.range(-6, 8), c = this.rng.pick(['#d94f30', '#f0b429', '#2f7f6f', '#f3ede0']), y = this.ground(x, z); b.at('metal', cyl(.04, .04, 2.3, 6), x, y, z, '#eee'); b.at('plain', new THREE.ConeGeometry(1.6, .6, 10), x, y + 2.3, z, c); b.box('plain', x + 1.5, y + .05, z, .9, .12, 2, { color: '#f7f2e6' }); }
+    for (let x = -300; x < 320; x += 17) if (Math.abs(x) > 14) this.tree('palm', x + this.rng.range(-3, 3), 258 + this.rng.range(-3, 3), this.rng.range(.9, 1.25)); for (let k = 0; k < 16; k++) { const x = -280 + k * 37, z = 278 + this.rng.range(-6, 8), c = this.rng.pick(['#d94f30', '#f0b429', '#2f7f6f', '#f3ede0']), y = this.ground(x, z); b.at('metal', cyl(.04, .04, 2.3, 6), x, y, z, '#eee'); b.at('plain', new THREE.ConeGeometry(1.6, .6, 10), x, y + 2.3, z, c); b.box('plain', x + 1.5, y + .05, z, .9, .12, 2, { color: '#f7f2e6' }); }
   }
+  pier(x, z0, z1, w, y = .1) { const b = this.b, z = (z0 + z1) / 2, d = Math.abs(z1 - z0); b.box('wood', x, y - .22, z, w, .22, d, { color: '#a88a66', u: .3, v: .3 }); this.col.box(x, z, w, d, y - .3, y); for (let k = 0; k <= d / 6; k++) for (const s of [-1, 1]) b.at('wood', cyl(.16, .18, 5, 8), x + s * (w / 2 - .15), -4.3, Math.min(z0, z1) + k * 6, '#6b5238'); }
   piers() {
-    const b = this.b, pier = (x, z0, z1, w, y = .1) => { const z = (z0 + z1) / 2, d = Math.abs(z1 - z0); b.box('wood', x, y - .22, z, w, .22, d, { color: '#a88a66', u: .3, v: .3 }); this.col.box(x, z, w, d, y - .3, y); for (let k = 0; k <= d / 6; k++) for (const s of [-1, 1]) b.at('wood', cyl(.16, .18, 5, 8), x + s * (w / 2 - .15), -4.3, Math.min(z0, z1) + k * 6, '#6b5238'); };
+    const pier = (...a) => this.pier(...a);
     pier(60, 284, 346, 4); pier(60, 344, 348, 16); pier(ISLE.x, ISLE.z - 282, ISLE.z - 236, 4, .3);
     this.boats.push(['motor', 63.8, 332, 0], ['jetski', 56.8, 336, 0], ['jetski', 56.8, 330, 0], ['fishing', 45.8, 346, 1.57], ['motor', -397.4, 180, 0], ['fishing', -398, 205, 0], ['jetski', -396.9, 0, 0], ['motor', ISLE.x + 3.8, ISLE.z - 272, 0]);
   }
@@ -379,7 +395,7 @@ export class World {
     this.chest = new THREE.Group(); const bb = new Builder(this.mats, 0); bb.box('wood', 0, 0, 0, 1.6, .8, 1, { color: '#7a4a24' }); bb.at('wood', new THREE.CylinderGeometry(.5, .5, 1.6, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), 0, .8, 0, '#8a5628'); for (const s of [-.55, .55]) bb.box('metal', s, 0, 0, .14, 1.32, 1.06, { color: '#d8b45a' }); bb.box('metal', 0, .6, .5, .3, .36, .1, { color: '#ffd86b' }); bb.build(this.chest); this.chest.position.set(x, y, z); this.group.add(this.chest);
   }
   finish() {
-    const G0 = this.group, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), col = new THREE.Color(), T = TREES();
+    const G0 = this.group, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), col = new THREE.Color(), T = this.tg ||= TREES();
     for (const k in this.trees) { // 遠くの木を省くため区画ごとに分ける
       const cells = new Map(); for (const t of this.trees[k]) { const c = Math.floor(t[0] / 200) + ',' + Math.floor(t[2] / 200); cells.has(c) ? cells.get(c).push(t) : cells.set(c, [t]); }
       for (const L of cells.values()) { const m = new THREE.InstancedMesh(T[k], this.mats.leaf, L.length); L.forEach((t, i) => { m.setMatrixAt(i, M.compose(P.set(t[0], t[1] - .1, t[2]), Q.setFromEuler(E.set(0, t[4], 0)), S.set(t[3], t[3] * (.9 + (i % 5) * .06), t[3]))); m.setColorAt(i, col.set(t[5] || '#fff')); }); m.castShadow = m.receiveShadow = true; G0.add(m); }
@@ -422,7 +438,7 @@ export class World {
   }
   setWet(w) { for (const m of this.wetMats) { m.roughness = lerp(.93, .28, w); m.color.setScalar(lerp(1, .55, w)); } this.mats.asphalt.roughness = lerp(.93, .28, w); this.mats.asphalt.color.setScalar(lerp(1, .55, w)); this.mats.pave.roughness = lerp(.9, .4, w); this.mats.pave.color.setScalar(lerp(1, .7, w)); }
   update(dt, p) {
-    this.waveTex.offset.x += dt * .012; this.waveTex.offset.y += dt * .008; this.sea.position.x = Math.round(p.x / 28.57) * 28.57; this.sea.position.z = Math.round(p.z / 28.57) * 28.57;
+    this.sky?.sync(Math.abs(p.x - this.sky.x) < 40 && Math.abs(p.z - this.sky.z) < 40 ? p.y : 0); this.waveTex.offset.x += dt * .012; this.waveTex.offset.y += dt * .008; this.sea.position.x = Math.round(p.x / 28.57) * 28.57; this.sea.position.z = Math.round(p.z / 28.57) * 28.57;
     this.setSignals(this.sigT + dt);
     for (const q of this.moving) {
       q.t0 += dt; if (q.t0 > 40 && Math.hypot(q.x0 - p.x, q.z0 - p.z) > 120) { Object.assign(q, { x: q.x0, z: q.z0, y: q.y0, rx: 0, rz: 0, ry: q.ry0, st: 0 }); this.moving.delete(q); this.placeProp(q); continue; }
