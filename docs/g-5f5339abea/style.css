@@ -48,3 +48,8 @@ button{font:800 16px/1.2 "M PLUS Rounded 1c",sans-serif;color:var(--cream);backg
 #pad button.glow{border-color:#ffc24a;animation:gw 1s infinite}@keyframes gw{50%{box-shadow:0 0 0 9px rgba(255,194,74,.45)}}
 .card #dialog,.card #tip,.card #teach,.card #ghost,.card #prompt{visibility:hidden}
 @media(prefers-reduced-motion:reduce){h1 span,#titles::before,#ghost i,#pad button.glow{animation:none}}
+
+/* 店の画面。スマホでは家の一覧を2列にして、全部を一度に見せる */
+#prompt{pointer-events:auto;cursor:pointer}#shopm{font-weight:800;color:#ffd27a}#shopmsg{margin:0;padding:8px 14px;border-radius:12px;background:#22605a;font-weight:800;text-align:center}#shopmsg.bad{background:#a3261c;color:#fff}
+.short #shop section{grid-template-columns:1fr auto;align-items:center}.short #shop section>:not(h2,#shopm){grid-column:1/-1}.short #shop section{width:min(820px,100%)}.short #items{grid-template-columns:1fr 1fr;gap:10px 22px}.short #items li{gap:8px}.short #items span{font-size:13px;line-height:1.35}.short #items button{padding:10px 12px;font-size:15px}
+.land .touch #pad #bHome{top:calc(116px + var(--st));background:#7b3fc4}.land .touch #pad #bRadio{left:calc(198px + var(--sl))}

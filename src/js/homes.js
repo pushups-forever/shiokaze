@@ -68,7 +68,7 @@ const BUILD = {
 };
 export function lot(W, id, x, z, w = 56, d = 56) {
   const h = HOMES.find(q => q.id === id); W.flat('grass', x, z, w, d, G + .018, '#e4e6c8', .45);
-  const sale = prefab(W, () => { const b = W.b; W.sign('signB', 26, x, G + 1.2, z + d / 2 - 2, Math.min(w * .4, 11), Math.min(w * .4, 11) / 7.4); for (const s of [-1, 1]) W.solid('wood', x + s * Math.min(w * .2, 5), G, z + d / 2 - 2.2, .2, 2.8, .2, { color: '#8a5a34' }); for (const s of [-1, 1]) for (let k = 0; k < Math.floor(d / 4); k++) b.box('wood', x + s * (w / 2 - .5), G, z - d / 2 + 2 + k * 4, .14, .8, .14, { color: '#e2672d' }); W.places.push({ x, z: z + d / 2 + 1, y: G, kind: 'lot', home: id }); });
+  const sale = prefab(W, () => { const b = W.b; W.sign('signB', 26, x, G + 1.2, z + d / 2 - 4.5, Math.min(w * .4, 11), Math.min(w * .4, 11) / 7.4); for (const s of [-1, 1]) W.solid('wood', x + s * Math.min(w * .2, 5), G, z + d / 2 - 4.7, .2, 2.8, .2, { color: '#8a5a34' }); for (const s of [-1, 1]) for (let k = 0; k < Math.floor(d / 4); k++) b.box('wood', x + s * (w / 2 - .5), G, z - d / 2 + 2 + k * 4, .14, .8, .14, { color: '#e2672d' }); W.places.push({ x, z: z + d / 2 + 1, y: G, kind: 'lot', home: id }); });
   sale.set(true); W.lots.push({ ...h, x, z, w, d, sale, house: prefab(W, () => BUILD[id](W, x, z)) });
 }
 export class Homes {
