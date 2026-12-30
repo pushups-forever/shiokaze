@@ -20,7 +20,7 @@ export const ISLES = [CORAL, FIRE, LIGHT, LOST];
 export const isleAt = (x, z) => ISLES.find(q => dist(q, x, z) < q.r) || null;
 
 /* ---------- 星浜市 ---------- */
-const TYPE = { '3,16': 'bank5', '4,16': 'lux4', '4,18': 'park', '6,20': 'sky', '2,19': 'bank6', '7,17': 'bank7', '0,17': 'lux5', '7,21': 'lux6', '1,21': 'palace', '0,20': 'hideout', '8,19': 'hideout', '6,17': 'konbini', '2,17': 'konbini', '3,21': 'konbini', '8,21': 'konbini', '5,18': 'paint', '-1,19': 'paint', '8,16': 'park', '5,20': 'jewel', '2,21': 'jewel2', '-2,18': 'park', '-2,21': 'konbini', '9,21': 'hideout', '9,18': 'park', '-1,17': 'lot' };
+const TYPE = { '3,16': 'bank5', '4,16': 'lux4', '4,18': 'park', '6,20': 'sky', '2,19': 'bank6', '7,17': 'bank7', '0,17': 'lux5', '7,21': 'lux6', '1,21': 'palace', '0,20': 'hideout', '8,19': 'hideout', '6,17': 'konbini', '2,17': 'konbini', '3,21': 'konbini', '8,21': 'konbini', '5,18': 'paint', '-1,19': 'paint', '8,16': 'park', '5,20': 'jewel', '2,21': 'jewel2', '-2,18': 'park', '-2,21': 'konbini', '9,21': 'hideout', '9,18': 'park', '2,20': 'food', '-1,17': 'lot' };
 export function south(W) {
   for (let i = -3; i < 10; i++) for (let j = SJ0; j < SJ1; j++) { const c = i >= 1 && i <= 7 && j >= 17 && j <= 21, r = j === 23 || j === 22 && (i < 2 || i > 6) || i === -3 && j < 21, t = TYPE[i + ',' + j] || (r ? 'res' : c ? 'down' : 'mid'); if (t === 'res' || t === 'park') W.green.set(i + ',' + j, t); W.block(i, j, t, { res: r, tall: c && (i === 3 || i === 4 || i === 5), tree: 1, wire: i === -3 }); }
   span(W, ZB[0], '#eef1f2'); const R = W.rng; for (let x = -550; x < 480; x += 15) W.tree('palm', x + R.range(-3, 3), 1697 + R.range(-3, 3), R.range(.9, 1.3));

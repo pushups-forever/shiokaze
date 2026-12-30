@@ -3,24 +3,25 @@
 <title>シオカゼ大逃走</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
-<link rel="stylesheet" href="g-9ad5067aa3/style.css">
+<link rel="stylesheet" href="g-72b5a3aeb4/style.css">
 <script type="importmap">{"imports":{"three":"./vendor/build/three.module.js","three/addons/":"./vendor/jsm/"}}</script>
 <meta name="description" content="海辺の街で、車を盗んで、ドリフトして、逃げきれ。ログインなしですぐ遊べる3Dアクションゲーム。"><meta name="theme-color" content="#143d3a">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="48x48" href="icons/favicon-48.png"><link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="シオカゼ">
 <meta property="og:type" content="website"><meta property="og:title" content="シオカゼ大逃走"><meta property="og:description" content="海辺の街で、車を盗んで、ドリフトして、逃げきれ。ログインなしですぐ遊べる3Dアクションゲーム。"><meta property="og:url" content="https://pushups-forever.github.io/shiokaze/"><meta property="og:image" content="https://pushups-forever.github.io/shiokaze/og.jpg"><meta property="og:locale" content="ja_JP"><meta name="twitter:card" content="summary_large_image">
 </head><body>
-<script src="g-9ad5067aa3/js/view.js"></script>
+<script src="g-72b5a3aeb4/js/view.js"></script>
 <canvas id="game" aria-label="ゲーム画面"></canvas>
 <div id="bubbles"></div><div id="homepin" hidden><i>家</i><b id="hpn"></b><span id="hps"></span></div>
 <div id="hud">
   <div id="tl"><div id="money">¥3,000</div><div id="clock">16:10</div><div id="gun"><span id="gname">素手</span> <b id="ammo"></b></div>
-    <div id="wanted"><div id="lamps"><i></i><i></i><i></i><i></i><i></i></div><span id="wtxt"></span><div class="thin"><b id="evade"></b></div></div></div>
+    <div id="wanted"><div id="lamps" aria-label="警戒レベル"><i>★</i><i>★</i><i>★</i><i>★</i><i>★</i></div><span id="wtxt"></span><div class="thin"><b id="evade"></b></div></div></div>
   <div id="hurt"></div><div id="cross" hidden><i></i><i></i><i></i><i></i></div>
   <div id="obj" hidden></div>
   <div id="drift" hidden><span>ドリフト</span><b id="dpt"></b><em id="dmul"></em></div>
-  <div id="bl"><canvas id="mini" width="380" height="380" aria-label="ミニマップ。押すと大きな地図"></canvas><div class="bar"><b id="hp"></b></div><div class="bar s"><b id="sta"></b></div></div>
+  <div id="bl"><canvas id="mini" width="380" height="380" aria-label="ミニマップ。押すと大きな地図"></canvas><div class="bar"><b id="hp"></b><em>体力</em><i id="hpt">100</i></div><div class="bar f"><b id="food"></b><em>おなか</em><i id="foodt">100</i></div><div class="bar s"><b id="sta"></b></div></div>
   <div id="speedo" hidden><div><span id="spd">0</span><small>km/h</small></div><p id="vname"></p><p id="alt"></p></div>
+  <div id="vinfo" hidden><b id="vi1"></b><div><span id="vi2"></span><strong id="vi3"></strong></div><p><i id="vi4"></i></p></div>
   <div id="prompt" hidden><kbd>E</kbd><span id="ptext"></span></div>
   <div id="tip" hidden></div><div id="ghost"><i></i></div><div id="teach" hidden><kbd id="teachk"></kbd><span id="teacht"></span></div><div id="toasts" aria-live="polite"></div>
   <div id="grab" hidden>つかまる！ ジャンプ連打でふりほどけ<div class="thin"><b id="grabbar"></b></div></div>
@@ -29,19 +30,20 @@
   <div id="mtitle"><b id="t1"></b><span id="t2"></span></div>
   <div id="pad"><div id="stick"><i id="knob"></i></div>
     <button id="bAct" class="big">−</button><button id="bJump" class="foot">ジャンプ</button><button id="bRun" class="foot">走る</button>
-    <button id="bFire">パンチ</button><button id="bGun" class="sm2">武器</button><button id="bGas" class="car">加速</button><button id="bBrake" class="car">減速</button><button id="bHand" class="car nofly">ドリフト</button><button id="bRadio" class="car sm nofly">♪</button><button id="bCam" class="sm">視点</button><button id="bPause" class="sm">II</button><button id="bHome" class="sm" aria-label="家を買う">家</button></div>
+    <button id="bFire">パンチ</button><button id="bGun" class="sm2">武器</button><button id="bGas" class="car">加速</button><button id="bBrake" class="car">減速</button><button id="bHand" class="car nofly">ドリフト</button><button id="bRadio" class="car sm nofly">♪</button><button id="bCam" class="sm">視点</button><button id="bPause" class="sm">II</button><button id="bHome" class="sm" aria-label="家を買う">家</button><button id="bEat" class="sm" aria-label="カバンの食べものを食べる">食べる</button></div>
 </div>
 <div id="fade"><b id="ft"></b><span id="fs"></span></div>
 <div class="panel" id="shop" hidden><section><h2 id="shopt">ナギ通販</h2><div id="shopm"></div><ul id="items"></ul><p id="shopmsg" role="status" hidden></p><button id="shopClose">とじる</button></section></div>
-<div class="panel" id="bigmap" hidden><section class="wide"><div id="bigw"><canvas id="bigc"></canvas></div><p class="hint">地図をタップすると拡大</p><div id="mapHomes"></div><button id="mapShop">家を買う</button><button id="mapClose">地図をとじる</button></section></div>
+<div class="panel" id="bigmap" hidden><section class="wide"><div id="bigw"><canvas id="bigc"></canvas></div><div id="mapRow"><p id="mapDest" class="hint">行きたい場所をタップすると、最短ルートを案内する</p><button id="mapZoom">拡大</button><button id="mapClear" hidden>案内をやめる</button></div><div id="mapHomes"></div><button id="mapShop">家を買う</button><button id="mapClose">地図をとじる</button></section></div>
 <div class="panel" id="pause" hidden><section><h2>ひとやすみ</h2><button id="resume" class="main">つづける</button><button id="pauseShop">家を買う</button><button id="quality">画質</button><button id="mute">音：オン</button><button id="retryhome">家の前に戻る</button>
-  <dl><dt>歩く・運転</dt><dd>WASD / 矢印</dd><dt>アクション</dt><dd>E</dd><dt>うつ・なぐる</dt><dd>左クリック / G</dd><dt>ねらう</dt><dd>右クリック</dd><dt>武器をかえる・リロード</dt><dd>1〜6・R</dd><dt>走る</dt><dd>Shift</dd><dt>ジャンプ</dt><dd>Space</dd><dt>ドリフト</dt><dd>曲がり続ける（Spaceですぐ）</dd><dt>飛行機・ヘリの上昇・下降</dt><dd>Space・Shift</dd><dt>視点きりかえ</dt><dd>C</dd><dt>ラジオ・クラクション</dt><dd>R・H</dd><dt>地図</dt><dd>M</dd></dl></section></div>
+  <dl><dt>歩く・運転</dt><dd>WASD / 矢印</dd><dt>アクション</dt><dd>E</dd><dt>うつ・なぐる</dt><dd>左クリック / G</dd><dt>ねらう</dt><dd>右クリック</dd><dt>武器をかえる・リロード</dt><dd>1〜6・R</dd><dt>走る</dt><dd>Shift</dd><dt>ジャンプ</dt><dd>Space</dd><dt>ドリフト</dt><dd>曲がり続ける（Spaceですぐ）</dd><dt>飛行機・ヘリの上昇・下降</dt><dd>Space・Shift</dd><dt>視点きりかえ</dt><dd>C</dd><dt>ラジオ・クラクション</dt><dd>R・H</dd><dt>地図・道案内</dt><dd>M</dd><dt>カバンの食べものを食べる</dt><dd>T</dd></dl></section></div>
 <div class="panel" id="ending" hidden><section><h2>おしまい、でも自由</h2><p>家賃は払った。軽トラの件は内緒。潮風市はまだまだ遊べます。</p><p id="stats"></p><button id="endclose" class="main">街にもどる</button></section></div>
 <div id="dip"></div>
+<div id="scene" hidden><i class="lz"></i><i class="lz b"></i><div id="scb"></div><div id="sct"><b id="sc1"></b><span id="sc2"></span></div></div>
 <div id="cine"><i></i><div id="cap"><b id="capw"></b><span id="capt"></span></div><i></i><button id="skip">スキップ</button></div>
 <div id="titles"><div id="tt"><h1><span>シオカゼ</span><span>大逃走</span></h1><p>家賃は10か月分たまってる。盗んで、とばして、逃げきれ。</p>
   <div id="loading"><div class="thin"><b id="bar"></b></div><span id="loadt">準備しています</span></div>
   <div id="menu" hidden><button id="cont" class="main" hidden>つづきから<small id="contd"></small></button><button id="start" class="main">はじめから</button></div><div id="more"></div></div></div>
-<script type="module" src="g-9ad5067aa3/js/main.js"></script>
-<script type="module" src="g-9ad5067aa3/js/pwa.js"></script>
+<script type="module" src="g-72b5a3aeb4/js/main.js"></script>
+<script type="module" src="g-72b5a3aeb4/js/pwa.js"></script>
 </body></html>

@@ -27,4 +27,5 @@ function table(t) { // 目的地からの歩数
   for (let h = 0; h < q.length; h++) for (const [a, b] of DIR) { const n = [q[h][0] + a, q[h][1] + b]; if (isNode(...n) && !m.has(key(...n))) { m.set(key(...n), m.get(key(...q[h])) + 1); q.push(n); } }
   cache.set(k, m); return m;
 }
+export const hops = (a, b) => table(b).get(key(...a)) ?? 999;
 export function nextNode(from, to) { const m = table(to), d = m.get(key(...from)); if (!d) return from; const o = DIR.map(([a, b]) => [from[0] + a, from[1] + b]).filter(n => isNode(...n) && m.get(key(...n)) === d - 1); return o[Math.floor(Math.random() * o.length)]; }

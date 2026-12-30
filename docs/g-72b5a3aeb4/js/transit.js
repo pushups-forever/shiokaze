@@ -53,7 +53,7 @@ export class Transit {
   }
   sign() { const c = this.cv.getContext('2d'); c.fillStyle = '#f7f9fa'; c.fillRect(0, 0, 512, 128); c.fillStyle = '#1f6fb5'; c.fillRect(0, 92, 512, 20); c.fillStyle = '#14304a'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '56px "Dela Gothic One",sans-serif'; c.fillText(this.st.name, 256, 48, 480); this.tex.needsUpdate = true; }
   crowd() { if (this.people) return; const G0 = looks().peds; this.people = [[-3.4, -2.9, 0, 1], [-2.2, -2.9, 0, 1], [3.1, -2.9, 0, 1], [7.4, -2.9, 0, 1], [8.2, -.4, Math.PI, 1], [-7.6, -1.4, 1, 0], [-20.4, 8.3, Math.PI, 1, 1], [10.6, 8.3, Math.PI, 1, 1], [-12, 4, -1.2, 0, 1], [15, 3, 2.2, 0, 1]].map(([x, z, h, sit, plat]) => { const u = new Human(pick(G0), .96); u.root.position.set(x, sit ? .0 : .02, z); u.root.rotation.y = h; u.sit = sit; (plat ? this.plat : this.train).add(u.root); return u; }); }
-  get on() { return game.player.y < -20; }
+  get on() { return game.player.y < -20 && game.player.z < -1700; }
   shift(x) { this.plat.position.set(O.x + x, O.y, O.z); this.gate.position.copy(this.plat.position); const v = Math.abs(x) < 95; this.plat.visible = this.gate.visible = v; this.tube.visible = Math.abs(x) > 34; }
   enter(s) { game.ui.blink(() => { this.crowd(); this.st = s; this.sign(); this.phase = 'come'; this.t = 0; this.open = 0; this.shift(0); this.train.visible = true; this.tube.position.set(O.x, O.y, O.z); this.put(O.x + 22, O.z + 6.8, O.y, -Math.PI / 2); }); game.sfx.door(); }
   leave() { game.ui.blink(() => { const o = this.st.out; this.phase = 'off'; for (const g of [this.plat, this.gate, this.train, this.tube, this.streak]) g.visible = false; this.put(o.x, o.z, undefined, Math.PI); game.ui.title(this.st.name, this.st.city); }); game.sfx.door(); }
