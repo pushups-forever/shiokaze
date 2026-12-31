@@ -147,7 +147,8 @@ export class Colliders {
     }
   }
   // 円柱を押し戻す。当たったら法線を返す
-  push(p, r, y0, y1) {
+  push(p, r, y0, y1) { const e = this.extra?.(p, r, y0, y1), h = this.push0(p, r, y0, y1); return h || e || null; }
+  push0(p, r, y0, y1) {
     let hit = null;
     this.near(p.x - r, p.x + r, p.z - r, p.z + r, c => {
       if (y1 < c.y0 || y0 > c.y1) return;

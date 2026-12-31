@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { clamp, rand, pick, Builder, damp, angDiff } from './util.js';
 import { game } from './state.js';
 import { SEA } from './world.js';
+import { pitY } from './sites.js';
 
 // f: 銃身の前方向に並べた箱 [横, 前へのずれ, 上, 幅, 長さ, 高さ, 色]
 export const GUNS = {
@@ -30,7 +31,7 @@ export class Weapons {
   reload() { const G = GUNS[this.cur], o = this.own[this.cur]; if (G.melee || this.re > 0 || o.mag >= G.mag || !o.res) return; this.re = G.rocket ? 1.6 : 1.15; game.sfx.reload(); }
   // 視線の先に最初に当たる物
   cast(ox, oy, oz, dx, dy, dz, max, skip) {
-    let t = game.world.col.ray(ox, oy, oz, dx, dy, dz, max), hit = { kind: t < max ? 'wall' : null, t }; for (let q = 1.2; q < t; q += 1.2) { const y = oy + dy * q, x = ox + dx * q, z = oz + dz * q, g = game.world.base(x, z, y + 1); if (y < Math.max(g, SEA)) { hit = { kind: g < SEA ? 'water' : 'ground', t: q }; t = q; break; } }
+    let t = game.world.col.ray(ox, oy, oz, dx, dy, dz, max), hit = { kind: t < max ? 'wall' : null, t }; for (let q = 1.2; q < t; q += 1.2) { const y = oy + dy * q, x = ox + dx * q, z = oz + dz * q, g = game.world.base(x, z, y + 1); if (y < Math.max(g, SEA) && pitY(x, z, y) === null) { hit = { kind: g < SEA ? 'water' : 'ground', t: q }; t = q; break; } }
     const man = (p, kind, r = .36, h = 1.8) => { const a = dx * dx + dz * dz, ex = ox - p.x, ez = oz - p.z, b = ex * dx + ez * dz, c = ex * ex + ez * ez - r * r, k = b * b - a * c; if (k < 0 || a < 1e-6) return; const q = (-b - Math.sqrt(k)) / a, y = oy + dy * q; if (q > 0 && q < t && y > p.y - .1 && y < p.y + (p.st === 'lie' || p.st === 'ko' ? .5 : h)) { t = q; hit = { kind, t, o: p, head: y > p.y + 1.45 }; } };
     for (const p of game.peds.list) if (p.st !== 'off') man(p, 'ped'); for (const f of game.police.foot) if (!f.bye || f.st !== 'ko') man(f, 'cop'); for (const g of game.guards.list) if (g.h) man(g, 'guard'); if (game.police.heli.g.visible) { const H = game.police.heli; man({ x: H.x, y: H.y - 2, z: H.z }, 'heli', 2.2, 4); }
     for (const v of game.vehicles.list) { if (v === skip || !v.g.visible || Math.hypot(v.x - ox, v.z - oz) > max + 12) continue; const s = Math.sin(v.h), c = Math.cos(v.h), px = ox - v.x, pz = oz - v.z, lo = [px * c - pz * s, oy - v.y, px * s + pz * c], ld = [dx * c - dz * s, dy, dx * s + dz * c], hb = [(v.T.plane && !v.T.heli ? v.T.W * .6 : v.T.W / 2), 0, v.T.L / 2]; let a = 0, e = t, ok = 1; for (let i = 0; i < 3; i++) { const n = i === 1 ? 0 : -hb[i], m = i === 1 ? v.T.H : hb[i]; if (Math.abs(ld[i]) < 1e-7) { if (lo[i] < n || lo[i] > m) { ok = 0; break; } continue; } let u = (n - lo[i]) / ld[i], w = (m - lo[i]) / ld[i]; if (u > w) [u, w] = [w, u]; a = Math.max(a, u); e = Math.min(e, w); if (a > e) { ok = 0; break; } } if (ok && a < t) { t = a; hit = { kind: 'veh', t, o: v }; } }

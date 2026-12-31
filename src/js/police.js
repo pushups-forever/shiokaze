@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { clamp, damp, angDiff, rand, pick, Builder, dist2 } from './util.js';
 import { game } from './state.js';
 import { PATH, SEA } from './world.js';
+import { pitY } from './sites.js';
 import { isleAt } from './south.js';
 import { nodeX, nodeZ, NODES, isBridge, nearest, nextNode, onGrid, cityAt } from './grid.js';
 import { Human, looks } from './people.js';
@@ -69,7 +70,7 @@ export class Police {
       else if (f.st === 'fall') { pose = 'fall'; f.vy -= 15 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; f.h.root.rotation.x -= 6 * dt; W.col.push(f, .3, f.y, f.y + 1); const g = W.ground(f.x, f.z); if (f.y < g) { f.y = g; f.st = 'lie'; f.t = rand(2.5, 4.5); } } else { pose = 'lie'; f.h.root.rotation.x = damp(angDiff(0, f.h.root.rotation.x), -1.5, 14, dt); if (f.t < 0) { f.st = 'run'; f.h.root.rotation.x = 0; } }
       f.h.root.position.set(f.x, f.st === 'lie' || f.st === 'ko' ? f.y + .12 : f.y, f.z); f.h.root.rotation.y = f.hd; f.h.pose(pose, sp, dt); }
     // 海では警備艇が追ってくる
-    const sea = L && P.veh?.T.boat || L && P.y < SEA && !P.veh; if (sea && this.boats.length < Math.min(2, Math.ceil(L / 2)) && (this.bt = (this.bt || 0) - dt) < 0) { this.bt = 9; for (let k = 0; k < 14; k++) { const a = rand(6.28), x = P.x + Math.cos(a) * 110, z = P.z + Math.sin(a) * 110; if (W.ground(x, z) < SEA - 2 && W.ground(x + 6, z) < SEA - 2) { const v = game.vehicles.add('pboat', x, z, Math.atan2(P.x - x, P.z - z)); v.mode = 'police'; v.setDriver(looks().cop); this.boats.push(v); if (this.boats.length === 1) game.ui.toast('警備艇が来た！', 'bad'); break; } } }
+    const sea = L && P.veh?.T.boat || L && P.y < SEA && !P.veh && pitY(P.x, P.z, P.y) === null; if (sea && this.boats.length < Math.min(2, Math.ceil(L / 2)) && (this.bt = (this.bt || 0) - dt) < 0) { this.bt = 9; for (let k = 0; k < 14; k++) { const a = rand(6.28), x = P.x + Math.cos(a) * 110, z = P.z + Math.sin(a) * 110; if (W.ground(x, z) < SEA - 2 && W.ground(x + 6, z) < SEA - 2) { const v = game.vehicles.add('pboat', x, z, Math.atan2(P.x - x, P.z - z)); v.mode = 'police'; v.setDriver(looks().cop); this.boats.push(v); if (this.boats.length === 1) game.ui.toast('警備艇が来た！', 'bad'); break; } } }
     for (let i = this.boats.length - 1; i >= 0; i--) { const v = this.boats[i], d = Math.hypot(v.x - P.x, v.z - P.z); if (v.dead || v === P.veh || v.burnt || d > 260) { if (d > 260) v.remove(); this.boats.splice(i, 1); continue; } const a = angDiff(v.h, Math.atan2(P.x + (P.vx || 0) * .5 - v.x, P.z + (P.vz || 0) * .5 - v.z)); v.sail({ thr: d < 9 && T.speed < 4 ? -.5 : Math.abs(a) > 1.4 ? .35 : 1, st: clamp(a * 1.8, -1, 1) }, dt); v.siren(true, this.t + i * .2); if (d < 90 && this.los(v.x, v.y + 1.6, v.z)) { this.unseen = 0; this.last = { x: P.x, z: P.z }; } if (d < 6.5 && T.speed < 4.5) near = true; if (L >= 3 && d < 38) { const q = v.gun ||= { hd: 0 }; q.x = v.x; q.y = v.y + .6; q.z = v.z; q.hd = Math.atan2(P.x - v.x, P.z - v.z); game.weapons.copShot(q, dt); } }
     const slow = !near && game.guards.hold; near ||= slow; this.grab = clamp(this.grab + (near ? dt / (slow && P.veh ? 7 : 2.8) : -dt * 1.2), 0, 1); if (near && P.veh) { if (T.speed > 3) this.grab = Math.max(0, this.grab - dt * 2); } if (this.grab >= 1) game.busted();
   }

@@ -30,7 +30,7 @@ function model(f) { const T = new Builder(game.world.mats, 0), g = new THREE.Gro
 const near = (a, b, r) => Math.hypot(a.x - b.x, a.z - b.z) < r;
 // いま自分の家の中にいるか
 export function inMyHome() {
-  const P = game.player, W = game.world, H = game.homes, h = W.homeBox; if (h && P.x > h.x0 && P.x < h.x1 && P.z > h.z0 && P.z < h.z1 && P.y < 2) return 'first'; for (const l of W.lots) if (H.has(l.id) && Math.abs(P.x - l.x) < l.w / 2 - 1 && Math.abs(P.z - l.z) < l.d / 2 - 1 && P.y > -1 && (!l.high || P.y > l.y - 6)) return l.id; return H.has('sky') && near(P, W.sky, 24) && P.y > G + (FLOORS - 1) * FH - 1 ? 'sky' : null;
+  const P = game.player, W = game.world, H = game.homes, h = W.homeBox; if (h && P.x > h.x0 && P.x < h.x1 && P.z > h.z0 && P.z < h.z1 && P.y < 2) return 'first'; for (const l of W.lots) if (H.has(l.id) && Math.abs(P.x - l.x) < l.w / 2 - 1 && Math.abs(P.z - l.z) < l.d / 2 - 1 && P.y > (l.isle ? -9 : -1) && (!l.high || P.y > l.y - 6)) return l.id; return H.has('sky') && near(P, W.sky, 24) && P.y > G + (FLOORS - 1) * FH - 1 ? 'sky' : null;
 }
 export class Furniture {
   constructor() { this.L = []; this.put = null; }
@@ -61,7 +61,7 @@ const TUNE = [[64, 67, 71, 74, 76, 74, 71, 67], [60, 64, 67, 71, 72, 71, 67, 64]
 export const FUN = {
   bed: () => ['寝る（セーブ）', () => game.sleep()],
   bar: () => ['一杯いただく', () => game.ui.list('おうちバー', [['夕焼けソーダ', 8, 20], ['しおかぜレモネード', 12, 15], ['ナッツもりあわせ', 30, 5], ['マスターのホットサンド', 60, 20]].map(([n, f, h]) => ({ name: n, sub: `おなか +${f}  体力 +${h}`, btn: 'もらう', fn: () => { game.ui.closeShop(); eat([n, 0, f, h]); } })))],
-  chef: () => ['ごはんをたのむ', () => game.ui.list('専属シェフ', [['特上海鮮丼', 100, 40], ['分厚いステーキ', 100, 60], ['きまぐれパスタ', 80, 30], ['ふわふわパンケーキ', 60, 30]].map(([n, f, h]) => ({ name: n, sub: `おなか +${f}  体力 +${h}`, btn: '無料', fn: () => { game.ui.closeShop(); eat([n, 0, f, h]); } })))],
+  chef: () => ['ごはんをたのむ', () => game.chef.order()],
   fridge: () => ['何か食べる', () => { eat([pick(['きのうのカレー', 'プリン', 'カットメロン', 'おにぎり']), 0, 45, 10]); }],
   gym: () => ['きたえる', () => mini({ title: 'あと3回！ タイミングよく上げろ', n: 3, w: .22, sp: 1.1 }, ok => { if (!ok) return game.ui.toast('ぐぬぬ… また明日'); (game.buffs ||= {}).run = game.clock + 300; game.player.hp = 100; game.food = clamp(game.food - 6, 5, 100); game.sfx.good(); game.ui.toast('ムキムキ！ 5分間、走ってもつかれない', 'good'); })],
   piano: () => ['ひく', () => { const hz = n => 440 * 2 ** ((n - 69) / 12), L = [...pick(TUNE), ...pick(TUNE), ...pick(TUNE), 72]; L.forEach((n, k) => { game.sfx.tone?.(hz(n), .5, 'triangle', .2, undefined, k * .2); if (k % 4 === 0) game.sfx.tone?.(hz(n) / 2, .9, 'sine', .2, undefined, k * .2); }); game.ui.toast('♪ いい音色だ…'); game.player.hp = Math.min(100, game.player.hp + 5); }],

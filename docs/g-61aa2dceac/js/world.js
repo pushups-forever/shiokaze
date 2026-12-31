@@ -1,10 +1,13 @@
 // 潮風市: 地形、道路、建物、自宅、空港、宝島
+import { chefAt } from './chef.js';
 import * as THREE from 'three';
 import { lobby, houseRoom, SHOPKIND } from './interior.js';
 import { NX, NZ, CITIES, nodeX, nodeZ, blockX, blockZ, isNode, isBridge, NODES, bridgeY, cityAt } from './grid.js';
 import { west, showroom, SHOPS, garage, bin, bush } from './west.js';
 import { ISLES, south, isles } from './south.js';
 import { SITES, siteH, onSite } from './sites.js';
+import { digPits } from './pit.js';
+import { volPush } from './grid.js';
 import { skyTower } from './skytower.js';
 import { lot } from './homes.js';
 import { game } from './state.js';
@@ -168,7 +171,7 @@ const SMALL = new Set(['mark', 'glow', 'glass', 'dark', 'wood', 'signH', 'signV'
 export const BANKS = { bank: [1, '潮風銀行'], bank2: [12, '月見信用金庫'], bank3: [15, '黒船銀行'], bank4: [16, 'うさぎ銀行'], bank5: [17, '星浜中央銀行'], bank6: [18, 'みなと信託銀行'], bank7: [19, 'きんとき銀行'], bank8: [32, '金剛銀行'], bank9: [33, '夜桜銀行'], bank10: [34, '雪うさぎ銀行'] };
 export class World {
   constructor(scene, quality) {
-    this.scene = scene; this.col = new Colliders(); this.group = new THREE.Group(); scene.add(this.group);
+    this.scene = scene; this.col = new Colliders(); this.col.extra = volPush; this.group = new THREE.Group(); scene.add(this.group);
     this.parking = []; this.shops = []; this.atms = []; this.vending = []; this.props = []; this.lampPos = []; this.planes = []; this.paintShops = []; this.rng = seeded(20); this.wires = []; this.trees = { round: [], cedar: [], palm: [], bush: [] }; this.hides = []; this.vaults = []; this.dealers = []; this.green = new Map(); this.wetMats = []; this.guards = []; this.baths = []; this.lots = []; this.lifts = []; this.spouts = []; this.steam = []; this.cases = []; this.jewels = []; this.foods = []; this.seats = []; this.marinas = [];
     this.main = new Patch(-560, -860, 180, 215, 8); this.west = new Patch(-1424, -720, 108, 190, 8); this.isle = new Patch(ISLE.x - 400, ISLE.z - 400, 100, 100, 8); this.southP = new Patch(-720, 948, 176, 118, 8); this.patches = [this.main, this.west, this.isle, this.southP, ...[...LANDS, ESTLAND].map(q => new Patch(q.x0, q.z0, q.nx, q.nz, 8, q)), ...ISLES.map(q => q.patch = new Patch(q.px ?? q.x - q.r, q.pz0 ?? q.z - q.r, q.nx ?? Math.ceil(q.r * 2 / q.s), q.nz ?? Math.ceil(q.r * 2 / q.s), q.s, q))];
     this.places = []; this.lights = []; this.boats = []; this.signNames = H_SIGNS; this.materials(); const b = this.b = new Builder(this.mats, 240); this.bi = new Builder(this.mats, 48); this.quality = quality; this.bt = new Builder(this.mats, 0);
@@ -312,7 +315,7 @@ export class World {
     this.solid('wood', x - 6.5, y, z + 2, .5, 1.7, 2.2, { color: '#8a5a34' }); for (let k = 0; k < 14; k++) b.box('plain', x - 6.42, y + .4 + (k % 2) * .6, z + 1.1 + (k >> 1) * .27, .4, .42, .2, { color: ['#c8302a', '#22335f', '#e2a11a', '#17695f', '#efe4cc'][k % 5] });
     b.box('plain', x, y + .03, z + 4.8, 1.6, .03, 1, { color: '#7a6a4a' }); b.at('glow', new THREE.SphereGeometry(.28, 14, 10), x - 2.6, y + 2.6, z - 1.2, '#fff0cf'); b.at('glow', new THREE.SphereGeometry(.2, 14, 10), x + 4, y + 2.75, z, '#fff0cf');
     this.homeLight = new THREE.PointLight('#ffd9a0', 14, 13, 1.7); this.homeLight.position.set(x, y + 2.5, z); this.group.add(this.homeLight);
-    this.places.push({ x: x - 5.5, z: z + 2, y: G, kind: 'stash', cd: 0 });
+    this.places.push({ x: x - 5.5, z: z + 2, y: G, kind: 'stash', cd: 0 }); chefAt(this, x + 5.35, G, z + 1.6, -Math.PI / 2, 'first', 1, 2.2);
     // 庭
     for (const [a, l] of [[-9.5, 13], [8, 10]]) this.solid('plain', x + a, y, -91.3, l, 1.1, .22, { color: '#a79f90' }); b.box('wood', x + 2.6, y + .8, -91.16, .6, .3, .05, { color: '#7a4a2c' });
     this.flat('grass', x - 9.5, -96, 13, 9, G + .03, '#fff', .5); for (let k = 0; k < 5; k++) b.at('concrete', cyl(.55, .55, .06, 9), x + (k % 2) * .3, G, -99.8 + k * 1.8, '#d8d3c8');
@@ -448,7 +451,7 @@ export class World {
     // 海
     const nt = canvasTex(256, 256, (g) => { const im = g.createImageData(256, 256), H = new Float32Array(65536); for (let k = 0; k < 40; k++) { const fx = Math.round(rand(-9, 9)), fy = Math.round(rand(-9, 9)), a = 1 / (1 + Math.hypot(fx, fy)), ph = rand(6.28); for (let i = 0; i < 65536; i++) H[i] += a * Math.sin(((i & 255) * fx + (i >> 8) * fy) / 256 * 6.283 + ph); } for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const i = y * 256 + x, dx = H[y * 256 + (x + 1 & 255)] - H[i], dy = H[(y + 1 & 255) * 256 + x] - H[i]; im.data.set([128 - dx * 260, 128 - dy * 260, 230, 255], i * 4); } g.putImageData(im, 0, 0); }, { srgb: false }); nt.repeat.set(420, 420); this.waveTex = nt;
     this.waterMat = new THREE.MeshStandardMaterial({ color: '#1d5f6e', roughness: .12, metalness: .1, normalMap: nt, normalScale: new THREE.Vector2(.55, .55), transparent: true, opacity: .9 });
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(12000, 12000).rotateX(-Math.PI / 2), this.waterMat); sea.position.y = SEA;  G0.add(sea); this.sea = sea;
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(12000, 12000).rotateX(-Math.PI / 2), this.waterMat); sea.position.y = SEA;  G0.add(sea); this.sea = sea; digPits(this);
     G0.updateMatrixWorld(true); this.phase = 0; this.sigT = 0; this.homeLight.castShadow = false;
   }
   // 街灯や小物は、主人公のまわりの物だけを並べる

@@ -4,11 +4,13 @@ import { clamp, yen } from './util.js';
 import { game } from './state.js';
 import { inEstate } from './estate.js';
 import { PATH, SEA } from './world.js';
-import { NODES, nodeX, nodeZ, isNode, bridgeY, cityAt } from './grid.js';
+import { NODES, nodeX, nodeZ, isNode, bridgeY, cityAt, HW, VL, VLEN, volPt, volAt } from './grid.js';
+import { SITES } from './sites.js';
 
 const N = 46, GAP = 6.5, D = [[1, 0], [0, 1], [-1, 0], [0, -1]], $ = id => document.getElementById(id);
 // 街の外へのびる道。[入口の交差点, 途中の点…]
-const outside = p => { if (inEstate(p.x, p.z, 4) && bridgeY(p.x, p.z) === null) return { n: [19, 10], via: [{ x: 1200, z: 548 }, { x: 1200, z: 424 }] }; if (cityAt(p.x, p.z, 45) || bridgeY(p.x, p.z) !== null) return null; if (p.x > 330 && p.x < 800 && p.z > -460 && p.z < 460) return { n: [8, 3], via: [{ x: 402, z: 0 }] }; if (p.z < -245 && p.z > -660 && p.x > -260 && p.x < 260) { let k = 0, e = 1e9; PATH.forEach((q, i) => { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < e) { e = d; k = i; } }); return { n: [4, 0], via: PATH.slice(0, k + 1).filter((q, i) => i % 5 === 0 || i === k) }; } if (p.x < -560 && p.z < -245 && p.z > -760) return { n: [-7, 0], via: [{ x: -880, z: -330 }] }; if (p.x > -420 && p.x < -320 && p.z > -60 && p.z < 660) { const j = clamp(Math.round((p.z + 240) / 80), 2, 11); return { n: [0, j], via: [] }; } return { sea: 1 }; };
+const VIA = [0, .2, .4, .6, .68, .72, .76, .8, .86, .9, .93, .96, 1].map(k => volPt(k * VLEN)), F0 = SITES.fire, TOVOL = { n: [14, 10], via: [{ x: VL.x, z: HW.z - 4 }, ...VIA, { x: F0.x, z: F0.z + 52 }] };
+const outside = p => { if (volAt(p.x, p.z, 12) || Math.hypot(p.x - F0.x, p.z - F0.z - 6) < 80) return TOVOL; if (inEstate(p.x, p.z, 4) && bridgeY(p.x, p.z) === null) return { n: [19, 10], via: [{ x: 1200, z: 548 }, { x: 1200, z: 424 }] }; if (cityAt(p.x, p.z, 45) || bridgeY(p.x, p.z) !== null) return null; if (p.x > 330 && p.x < 800 && p.z > -460 && p.z < 460) return { n: [8, 3], via: [{ x: 402, z: 0 }] }; if (p.z < -245 && p.z > -660 && p.x > -260 && p.x < 260) { let k = 0, e = 1e9; PATH.forEach((q, i) => { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < e) { e = d; k = i; } }); return { n: [4, 0], via: PATH.slice(0, k + 1).filter((q, i) => i % 5 === 0 || i === k) }; } if (p.x < -560 && p.z < -245 && p.z > -760) return { n: [-7, 0], via: [{ x: -880, z: -330 }] }; if (p.x > -420 && p.x < -320 && p.z > -60 && p.z < 660) { const j = clamp(Math.round((p.z + 240) / 80), 2, 11); return { n: [0, j], via: [] }; } return { sea: 1 }; };
 // 道路のうえの、いちばん近い点。[交差点1, 交差点2, 点, 道までの距離]
 function snap(p) {
   let b = null, m = 1e9; for (const n of NODES) { const x = nodeX(n[0]), z = nodeZ(n[1]); if (Math.abs(x - p.x) > 210 || Math.abs(z - p.z) > 210) continue; for (const [a, c] of [[1, 0], [0, 1]]) { const e = [n[0] + a, n[1] + c]; if (!isNode(...e)) continue; const q = { x: clamp(p.x, x, x + a * 80), z: clamp(p.z, z, z + c * 80) }, d = Math.hypot(q.x - p.x, q.z - p.z); if (d < m) { m = d; b = { ends: [n, e], q, d }; } } } return b;
