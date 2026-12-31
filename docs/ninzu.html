@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>シオカゼ大逃走の人数</title>
+<link rel="icon" href="icons/favicon-48.png">
+<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#143d3a;color:#f6f1e4;font:700 16px/1.5 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif}main{max-width:560px;margin:auto;padding:28px 18px}h1{font-size:22px;margin:0 0 18px}dl{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 26px}dl div{background:#1f5a55;border-radius:14px;padding:12px 10px;text-align:center}dt{font-size:13px}dd{margin:0;font-size:32px;line-height:1.3;font-variant-numeric:tabular-nums}dl div:first-child{background:#e8672b;color:#1b1208}h2{font-size:16px;margin:0 0 10px}ol{list-style:none;margin:0 0 22px;padding:0}li{display:grid;grid-template-columns:52px 1fr 44px;gap:10px;align-items:center;font-size:14px;height:26px;font-variant-numeric:tabular-nums}li i{height:14px;border-radius:0 4px 4px 0;background:#7fd1c1;min-width:0}li b{text-align:right}p{font-weight:400;font-size:14px;margin:0 0 8px}</style></head>
+<body><main><h1>シオカゼ大逃走の人数</h1><dl><div><dt>いま</dt><dd id="now">…</dd></div><div><dt>きょう</dt><dd id="today">…</dd></div><div><dt>ぜんぶ</dt><dd id="total">…</dd></div></dl><h2>1日ごとの人数（2週間）</h2><ol id="days"></ol><p id="msg" role="status"></p><p>「いま」は、この3分のあいだに遊んでいた人です。同じ人でも、別のスマホやパソコンで遊ぶと別に数えます。1分ごとに新しくなります。</p></main>
+<script>
+const $ = i => document.getElementById(i), load = async () => {
+  try {
+    const r = await fetch('https://bzwpksecgtbuxpfjxrfs.supabase.co/rest/v1/rpc/counts', { method: 'POST', headers: { apikey: 'sb_publishable_sFmljghb6C2GYYMZZIli4Q_M9ExLSEB', 'content-type': 'application/json' }, body: '{}' }); if (!r.ok) throw r.status; const c = await r.json();
+    for (const k of ['now', 'today', 'total']) $(k).textContent = c[k].toLocaleString();
+    const m = Math.max(1, ...c.days.map(d => d.n)); $('days').replaceChildren(...c.days.reverse().map(d => { const l = document.createElement('li'), s = document.createElement('span'), i = document.createElement('i'), b = document.createElement('b'), [, mo, da] = d.d.split('-'); s.textContent = +mo + '/' + +da; i.style.width = d.n / m * 100 + '%'; b.textContent = d.n; l.append(s, i, b); return l; })); $('msg').textContent = '';
+  } catch { $('msg').textContent = '人数を読みこめませんでした。1分後にもう一度ためします。'; }
+}; load(); setInterval(() => document.hidden || load(), 60000);
+</script></body></html>
