@@ -4,6 +4,7 @@ import { lobby, houseRoom, SHOPKIND } from './interior.js';
 import { NX, NZ, CITIES, nodeX, nodeZ, blockX, blockZ, isNode, isBridge, NODES, bridgeY, cityAt } from './grid.js';
 import { west, showroom, SHOPS, garage, bin, bush } from './west.js';
 import { ISLES, south, isles } from './south.js';
+import { SITES, siteH, onSite } from './sites.js';
 import { skyTower } from './skytower.js';
 import { lot } from './homes.js';
 import { game } from './state.js';
@@ -47,7 +48,7 @@ function rawH(x, z) {
   if (dr < 420) {
     let h = 3 - Math.max(0, dr - 215) * .13;
     h += 42 * Math.exp(-((dx - 118) ** 2 + (dz + 88) ** 2) / 4200) + 14 * Math.exp(-((dx + 110) ** 2 + (dz + 110) ** 2) / 3000);
-    return Math.max(h + (fbm(x * .02, z * .02) - .5) * 5 * smooth(28, 60, Math.abs(dz - 60)), -14);
+    return siteH(SITES.taka, x, z, Math.max(h + (fbm(x * .02, z * .02) - .5) * 5 * smooth(28, 60, Math.abs(dz - 60)), -14));
   }
   const west = x < -380 ? 6 : 1;
   const d = Math.min(rectD(x, z, -380, 380, -300, 685) * west, rectD(x, z, 380, 760, -420, 420) * 1.6, rectD(x, z, -400, 330, -760, -300), rectD(x, z, -1360, -592, -670, 732) * 1.6);
@@ -169,7 +170,7 @@ export class World {
   constructor(scene, quality) {
     this.scene = scene; this.col = new Colliders(); this.group = new THREE.Group(); scene.add(this.group);
     this.parking = []; this.shops = []; this.atms = []; this.vending = []; this.props = []; this.lampPos = []; this.planes = []; this.paintShops = []; this.rng = seeded(20); this.wires = []; this.trees = { round: [], cedar: [], palm: [], bush: [] }; this.hides = []; this.vaults = []; this.dealers = []; this.green = new Map(); this.wetMats = []; this.guards = []; this.baths = []; this.lots = []; this.lifts = []; this.spouts = []; this.steam = []; this.cases = []; this.jewels = []; this.foods = []; this.seats = []; this.marinas = [];
-    this.main = new Patch(-560, -860, 180, 215, 8); this.west = new Patch(-1424, -720, 108, 190, 8); this.isle = new Patch(ISLE.x - 400, ISLE.z - 400, 100, 100, 8); this.southP = new Patch(-720, 948, 176, 118, 8); this.patches = [this.main, this.west, this.isle, this.southP, ...[...LANDS, ESTLAND].map(q => new Patch(q.x0, q.z0, q.nx, q.nz, 8, q)), ...ISLES.map(q => q.patch = new Patch(q.x - q.r, q.z - q.r, Math.ceil(q.r * 2 / q.s), Math.ceil(q.r * 2 / q.s), q.s, q))];
+    this.main = new Patch(-560, -860, 180, 215, 8); this.west = new Patch(-1424, -720, 108, 190, 8); this.isle = new Patch(ISLE.x - 400, ISLE.z - 400, 100, 100, 8); this.southP = new Patch(-720, 948, 176, 118, 8); this.patches = [this.main, this.west, this.isle, this.southP, ...[...LANDS, ESTLAND].map(q => new Patch(q.x0, q.z0, q.nx, q.nz, 8, q)), ...ISLES.map(q => q.patch = new Patch(q.px ?? q.x - q.r, q.pz0 ?? q.z - q.r, q.nx ?? Math.ceil(q.r * 2 / q.s), q.nz ?? Math.ceil(q.r * 2 / q.s), q.s, q))];
     this.places = []; this.lights = []; this.boats = []; this.signNames = H_SIGNS; this.materials(); const b = this.b = new Builder(this.mats, 240); this.bi = new Builder(this.mats, 48); this.quality = quality; this.bt = new Builder(this.mats, 0);
     for (const p of this.patches) this.group.add(p.mesh(this.mats.terrain));
     this.inner = new THREE.Group(); this.group.add(this.inner); const flat = ['asphalt', 'pave', 'mark', 'grass', 'glow', 'signH', 'signV', 'signB', 'signC', 'signD', 'led', 'news', 'concrete', ...'gyr'.split('').flatMap(c => ['s' + c + 0, 's' + c + 1])];
@@ -422,7 +423,7 @@ export class World {
   }
   treasure() {
     const b = this.b, R = this.rng, X = ISLE.x, Z = ISLE.z; b.box('plain', X - 30, 3.02, Z + 60, 300, .03, 26, { faces: 'Y', color: '#b7a273', u: .2, v: .2 }); for (let k = 0; k < 16; k++) for (const s of [-1, 1]) b.box('plain', X - 175 + k * 19, 3, Z + 60 + s * 13.5, 1.4, .4, .8, { color: '#efe7d2' });
-    for (let k = 0; k < 170; k++) { const a = R() * 6.28, r = Math.sqrt(R()) * 215, x = X + Math.cos(a) * r, z = Z + Math.sin(a) * r; if (Math.abs(z - Z - 60) < 26 || Math.hypot(x - POI.chest.x, z - POI.chest.z) < 14) continue; this.tree('palm', x, z, R.range(.9, 1.5)); }
+    for (let k = 0; k < 170; k++) { const a = R() * 6.28, r = Math.sqrt(R()) * 215, x = X + Math.cos(a) * r, z = Z + Math.sin(a) * r; if (Math.abs(z - Z - 60) < 26 || Math.hypot(x - POI.chest.x, z - POI.chest.z) < 14) continue; const s = R.range(.9, 1.5); if (onSite(x, z)) R(); else this.tree('palm', x, z, s); }
     const { x, z } = POI.chest, y = this.ground(x, z); for (let k = 0; k < 8; k++) { const a = k / 8 * 6.28, h = R.range(2, 5.5), px = x + Math.cos(a) * 9, pz = z + Math.sin(a) * 9; b.at('concrete', cyl(.6, .75, h, 10), px, this.ground(px, pz) - 1, pz, '#c2b79a'); this.col.box(px, pz, 1.2, 1.2, 0, 90); }
     this.chest = new THREE.Group(); const bb = new Builder(this.mats, 0); bb.box('wood', 0, 0, 0, 1.6, .8, 1, { color: '#7a4a24' }); bb.at('wood', new THREE.CylinderGeometry(.5, .5, 1.6, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), 0, .8, 0, '#8a5628'); for (const s of [-.55, .55]) bb.box('metal', s, 0, 0, .14, 1.32, 1.06, { color: '#d8b45a' }); bb.box('metal', 0, .6, .5, .3, .36, .1, { color: '#ffd86b' }); bb.build(this.chest); this.chest.position.set(x, y, z); this.group.add(this.chest);
   }

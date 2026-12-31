@@ -5,6 +5,7 @@ import { Vehicle } from './vehicles.js';
 import { ISLE } from './world.js';
 import { ISLES } from './south.js';
 import { E } from './estate.js';
+import { SITES } from './sites.js';
 
 const V = (x, z, h) => ({ x, z, h });
 // 発着できる場所。x,z: 止まる所  h: 走る向き  L: 滑走の長さ（0ならヘリ）  out: おりた人が立つ所
@@ -12,8 +13,10 @@ let PS; const ports = () => { const [CORAL, , , LOST] = ISLES; return PS ??= {
   main: { name: '潮風空港', sub: '潮風市', x: 640, z: -300, h: 0, L: 300, y: .06, out: V(604, 0, -1.6), desk: V(462, -62, 0) },
   taka: { name: '宝島', sub: '宝がねむる南西の島', x: ISLE.x - 170, z: ISLE.z + 60, h: Math.PI / 2, L: 250, out: V(ISLE.x + 60, ISLE.z + 78, 0), desk: V(ISLE.x + 64, ISLE.z + 80, Math.PI), price: 12000, jet: 'prop' },
   shiro: { name: '天空の城の島', sub: '超豪邸の島の滑走路', x: E.x - 178, z: E.z - 187, h: Math.PI / 2, L: 330, y: E.y + .06, out: V(E.x + 96, E.z - 150, 0), desk: V(E.x + 100, E.z - 146, Math.PI), price: 30000, jet: 'bizjet' },
-  coral: { name: '椰子ノ島', sub: 'リゾートの島。ヘリの便', x: CORAL.x - 63, z: CORAL.z, h: 0, L: 0, out: V(CORAL.x - 48, CORAL.z + 6, 0), desk: V(CORAL.x - 42, CORAL.z + 8, Math.PI), price: 18000, jet: 'bigheli' },
+  coral: { name: '椰子ノ島', sub: 'リゾートの島。ヘリの便', x: CORAL.x - 78, z: CORAL.z + 38, h: 0, L: 0, out: V(CORAL.x - 66, CORAL.z + 44, 0), desk: V(CORAL.x - 62, CORAL.z + 48, Math.PI), price: 18000, jet: 'bigheli' },
   lost: { name: '忘れ島', sub: '地図のはしっこ。ヘリの便', x: LOST.x, z: LOST.z - 30, h: 0, L: 0, out: V(LOST.x + 8, LOST.z - 40, 0), desk: V(LOST.x + 12, LOST.z - 42, Math.PI), price: 25000, jet: 'bigheli' },
+  fire: { name: '火の島', sub: '黒い城と火山の島。ヘリの便', x: SITES.fire.x - 12, z: SITES.fire.z + 74, h: 0, L: 0, out: V(SITES.fire.x + 2, SITES.fire.z + 72, Math.PI), desk: V(SITES.fire.x + 14, SITES.fire.z + 72, Math.PI), price: 20000, jet: 'bigheli' },
+  light: { name: '灯台島', sub: '灯台と船の宮殿の島。ヘリの便', x: SITES.light.x - 12, z: SITES.light.z + 74, h: 0, L: 0, out: V(SITES.light.x + 2, SITES.light.z + 72, Math.PI), desk: V(SITES.light.x + 14, SITES.light.z + 72, Math.PI), price: 15000, jet: 'bigheli' },
 }; };
 const dir = h => [Math.sin(h), Math.cos(h)];
 // 2つの場所をつなぐ飛び方。0..1 を 位置・向き・かたむき に

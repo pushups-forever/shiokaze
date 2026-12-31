@@ -1,23 +1,28 @@
 // 南の新しい街「星浜市」と大橋、海に浮かぶ4つの島
 import * as THREE from 'three';
-import { fbm, smooth, noise } from './util.js';
+import { fbm, smooth, noise, seeded } from './util.js';
 import { G } from './world.js';
 import { SJ0, SJ1, ZB, bridgeY } from './grid.js';
 import { ribbon, bush } from './west.js';
 import { flight, H } from './skytower.js';
-import { lot } from './homes.js';
+import { isleLot } from './homes.js';
+import { SITES, siteH, onSite } from './sites.js';
+import { shores, ISLE_IDS } from './islands.js';
 
 /* ---------- 島の形 ---------- */
 const dist = (q, x, z) => Math.hypot(x - q.x, z - q.z), wob = (x, z) => (noise(x * .02 + 3, z * .02 + 8) - .5) * 26;
 const flatIsle = (q, R) => (x, z) => { const d = dist(q, x, z) + wob(x, z) * smooth(R * .7, R, dist(q, x, z)); return Math.max(d < R ? .1 : .1 - (d - R) * .045 - Math.max(0, d - R - 45) * .2, -14); };
 const CORAL = { name: '椰子ノ島', x: 1150, z: 900, r: 320, s: 8, R: 165 }, FIRE = { name: '火の島', x: 1290, z: -420, r: 344, s: 8 }, LIGHT = { name: '灯台島', x: -860, z: 960, r: 128, s: 6, R: 42 }, LOST = { name: '忘れ島', x: -300, z: 2160, r: 208, s: 8, R: 88 };
 for (const q of [CORAL, LIGHT, LOST]) { q.h = flatIsle(q, q.R); q.sand = (x, z, h, n) => Math.max(smooth(q.R * .82, q.R * .96, dist(q, x, z) + n * 8), h < 0 ? 1 : 0); q.grass = (x, z) => dist(q, x, z) < q.R * .8 && !q.no?.(x, z); }
-CORAL.no = (x, z) => Math.abs(dist(CORAL, x, z) - 112) < 6 || Math.abs(x - CORAL.x) < 30 && z > CORAL.z - 62 && z < CORAL.z + 70 || x < CORAL.x - 34 && x > CORAL.x - 92 && Math.abs(z - CORAL.z) < 30 || Math.abs(x - CORAL.x) < 3 && z < CORAL.z - 60 || Math.hypot(x - CORAL.x - 62, z - CORAL.z) < 14; LOST.no = (x, z) => Math.abs(x - LOST.x) < 40 && Math.abs(z - LOST.z) < 36;
+CORAL.no = (x, z) => Math.abs(dist(CORAL, x, z) - 112) < 6 || Math.abs(x - CORAL.x) < 30 && z > CORAL.z && z < CORAL.z + 110 || Math.abs(x - CORAL.x) < 3 && z < CORAL.z - 60 || Math.hypot(x - CORAL.x - 62, z - CORAL.z) < 14; LOST.no = (x, z) => Math.abs(x - LOST.x) < 40 && Math.abs(z - LOST.z) < 36;
 FIRE.h = (x, z) => { const d = dist(FIRE, x, z), a = Math.atan2(z - FIRE.z, x - FIRE.x), e = d + (noise(Math.cos(a) * 3 + 9, Math.sin(a) * 3 + 9) - .5) * 50 * smooth(60, 200, d); let h = e < 215 ? 2.2 + 104 * Math.pow(Math.max(0, 1 - e / 200), 1.35) : 2.2 - (e - 215) * .13; if (d < 46) h = Math.min(h, 60 + (d - 20) * .95); if (d < 21) h = 60; if (h > 4 && d > 40) h += (fbm(x * .03, z * .03) - .5) * 9 * smooth(4, 18, h); const s = Math.hypot(x - FIRE.x, z - FIRE.z - 176); return Math.max(s < 60 ? h + (2.4 - h) * smooth(60, 34, s) : h, -14); };
 FIRE.sand = (x, z, h) => h < 1.6 ? 1 : 0; FIRE.paint = (c, t, x, z, h) => { if (h > 1.6) c.lerp(t.set(h > 62 ? '#3a2f2c' : '#5a4a40'), smooth(16, 60, h) * .92); if (h < 2 && h > -3) c.lerp(t.set('#4b4440'), .7); }; FIRE.grass = (x, z, h) => h > 2.6 && h < 22 && Math.hypot(x - FIRE.x, z - FIRE.z - 176) > 32;
+// 豪邸の土地: 島の形に陸地と丘を足す。px〜nz は地形の範囲
+Object.assign(FIRE, { px: 882, pz0: -764, nx: 94, nz: 86 }); Object.assign(LIGHT, { s: 8, px: -1144, pz0: 824, nx: 53, nz: 34 }); Object.assign(LOST, { px: -508, pz0: 1952, nx: 70, nz: 54 });
+for (const [q, id] of [[CORAL, 'villa'], [FIRE, 'fire'], [LIGHT, 'light'], [LOST, 'lost']]) { const s = SITES[id], h = q.h, g = q.grass, f = q.sand, rim = (x, z) => s.R ? Math.hypot(x - s.x, z - s.z - 6) / s.R : 9; q.site = s; q.h = (x, z) => siteH(s, x, z, h(x, z)); q.grass = (x, z, y) => !onSite(x, z) && (g(x, z, y) || rim(x, z) < .8); q.sand = (x, z, y, n) => y > 1.2 && rim(x, z) < 1.1 ? 0 : Math.min(f(x, z, y, n), s.y < 1 ? smooth(.82, .97, rim(x, z) + n * .06) + (y < 0 ? 1 : 0) : 1); }
 CORAL.pz = 670; FIRE.pz = -166; LIGHT.pz = LIGHT.z + 90; LOST.pz = LOST.z - 144; // 桟橋の位置
 export const ISLES = [CORAL, FIRE, LIGHT, LOST];
-export const isleAt = (x, z) => ISLES.find(q => dist(q, x, z) < q.r) || null;
+export const isleAt = (x, z) => ISLES.find(q => dist(q, x, z) < q.r || Math.hypot(x - q.site.x, z - q.site.z) < 130) || null;
 
 /* ---------- 星浜市 ---------- */
 const TYPE = { '3,16': 'bank5', '4,16': 'lux4', '4,18': 'park', '6,20': 'sky', '2,19': 'bank6', '7,17': 'bank7', '0,17': 'lux5', '7,21': 'lux6', '1,21': 'palace', '0,20': 'hideout', '8,19': 'hideout', '6,17': 'konbini', '2,17': 'konbini', '3,21': 'konbini', '8,21': 'konbini', '5,18': 'paint', '-1,19': 'paint', '8,16': 'park', '5,20': 'jewel', '2,21': 'jewel2', '-2,18': 'park', '-2,21': 'konbini', '9,21': 'hideout', '9,18': 'park', '2,20': 'food', '-1,17': 'lot' };
@@ -40,13 +45,13 @@ export function span(W, { x: X, z: Z0 }, c) {
 }
 /* ---------- 島の中身 ---------- */
 export function isles(W) {
+  const old = W.rng; for (let k = 0; k < 1967; k++) old(); W.rng = seeded(77); // 島の作りを変えても、ほかの街の形が変わらないようにする
   const b = W.b, R = W.rng, parasol = (x, z, c) => { b.at('metal', new THREE.CylinderGeometry(.04, .04, 2.3, 6), x, G + 1.1, z, '#eee'); b.at('plain', new THREE.ConeGeometry(1.7, .6, 10), x, G + 2.3, z, c); b.box('plain', x + 1.5, G, z, .9, .14, 2, { color: '#f7f2e6' }); };
   { // 椰子ノ島: リゾートホテルとプールヴィラ
-    const { x, z } = CORAL, ring = []; for (let k = 0; k <= 72; k++) { const a = k / 72 * 6.2832; ring.push({ x: x + Math.cos(a) * 112, y: .1, z: z + Math.sin(a) * 112 }); } ribbon(W, ring, 4.4, 'asphalt', .03); W.flat('concrete', x, z - 86, 5, 50, .17, '#e4dccb', .4); W.flat('concrete', x, z + 6, 58, 118, .15, '#e4dccb', .4);
-    W.tower(x, z - 32, 44, 20, 26, 2, 'S', 'office'); W.sign('signB', 27, x, G + 5.6, z - 21.7, 16, 2); W.pool(x, z + 8, 34, 20, G, '#d9b98c', 3); for (let k = 0; k < 6; k++) parasol(x - 25 + k * 9.4, z + 28 + (k % 2) * 3, ['#e2672d', '#3aa6a0'][k % 2]); W.konbini(x + 4, z + 56);
-    lot(W, 'villa', x - 63, z); b.at('mark', new THREE.CircleGeometry(9, 32).rotateX(-Math.PI / 2), x + 62, .16, z, '#3c6f8a'); b.at('mark', new THREE.RingGeometry(7.6, 8.2, 32).rotateX(-Math.PI / 2), x + 62, .18, z, '#ffffff'); W.planes.push({ type: 'heli', x: x + 62, z, h: 0 });
+    const { x, z } = CORAL, ring = []; for (let k = 0; k <= 72; k++) { const a = k / 72 * 6.2832; ring.push({ x: x + Math.cos(a) * 112, y: .1, z: z + Math.sin(a) * 112 }); } ribbon(W, ring, 4.4, 'asphalt', .03); W.flat('concrete', x, z - 86, 5, 50, .17, '#e4dccb', .4); W.flat('asphalt', x, z + 48, 13, 44, .15, '#fff', .4); W.konbini(x + 54, z + 66); for (let k = 0; k < 5; k++) parasol(x - 66 + k * 5, z + 62 + (k % 2) * 3, ['#e2672d', '#3aa6a0'][k % 2]);
+    b.at('mark', new THREE.CircleGeometry(9, 32).rotateX(-Math.PI / 2), x + 62, .16, z, '#3c6f8a'); b.at('mark', new THREE.RingGeometry(7.6, 8.2, 32).rotateX(-Math.PI / 2), x + 62, .18, z, '#ffffff'); W.planes.push({ type: 'heli', x: x + 62, z, h: 0 });
     for (const [a, c, t] of [[-20, 82, 'coupe'], [-14, 82, 'bike'], [16, 82, 'kei'], [22, 82, 'suv']]) W.parking.push({ x: x + a, z: z + c, h: 0, type: t, show: 1 }); W.flat('asphalt', x, z + 88, 58, 40, .12, '#fff', .5);
-    for (let k = 0; k < 120; k++) { const a = R() * 6.28, r = 52 + R() * 112, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (CORAL.no(px, pz) || Math.abs(px - x + 63) < 34 && Math.abs(pz - z) < 34 || Math.abs(px - x) < 34 && pz > z - 66 || Math.abs(px - x) < 8) continue; W.tree('palm', px, pz, R.range(.9, 1.5)); } for (const [a, c] of [[44, 40], [40, -50], [-40, 60]]) bush(W, x + a, z + c); for (const k of [0, 1, 2, 3, 4, 5]) W.lamp(x + Math.cos(k * 1.05 + .5) * 106, z + Math.sin(k * 1.05 + .5) * 106, 0);
+    for (let k = 0; k < 120; k++) { const a = R() * 6.28, r = 52 + R() * 112, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (CORAL.no(px, pz) || onSite(px, pz) || Math.abs(px - x) < 34 && pz > z || Math.hypot(px - x - 54, pz - z - 66) < 15 || Math.hypot(px - x + 56, pz - z - 63) < 14 || Math.hypot(px - x + 76, pz - z - 40) < 22 || Math.abs(px - x) < 8) continue; W.tree('palm', px, pz, R.range(.9, 1.5)); } for (const [a, c] of [[70, 40], [66, -50], [-70, -40]]) bush(W, x + a, z + c); for (const k of [0, 1, 2, 3, 4, 5]) W.lamp(x + Math.cos(k * 1.05 + .5) * 106, z + Math.sin(k * 1.05 + .5) * 106, 0);
     W.pier(x, z - 236, z - 150, 4, .25); W.pier(x, z - 240, z - 236, 18, .25); W.boats.push(['motor', x + 3.8, z - 222, 0], ['jetski', x - 3.2, z - 226, 0], ['jetski', x - 3.2, z - 219, 0], ['fishing', x + 14, z - 233, 1.57]);
   }
   { // 火の島: 火山、火口の宝箱、温泉
@@ -54,7 +59,7 @@ export function isles(W) {
     const cx = x + 44, cz = z + 4, cy = W.base(cx, cz); b.box('wood', cx, cy - .3, cz, 1.7, 1.1, 1.1, { color: '#7a4a24' }); for (const s of [-.6, .6]) b.box('metal', cx + s, cy - .3, cz, .14, 1.16, 1.16, { color: '#d8b45a' }); W.col.box(cx, cz, 1.7, 1.1, cy - 1, cy + .8); W.places.push({ x: cx, z: cz + 1.6, y: W.base(cx, cz + 1.6), kind: 'tchest', cd: 0 });
     const s = z + 176, h = W.base(x, s); for (const [a, c, r] of [[-7, 4, 5.4], [8, 0, 4.2]]) { for (let k = 0; k < 18; k++) { const q = k / 18 * 6.28; b.at('concrete', new THREE.IcosahedronGeometry(.75, 0), x + a + Math.cos(q) * r, h + .15, s + c + Math.sin(q) * r, '#7d766a', k); } b.at('water2', new THREE.CircleGeometry(r - .2, 24).rotateX(-Math.PI / 2), x + a, h + .3, s + c, '#d8f0ea'); W.places.push({ x: x + a, z: s + c, y: h, kind: 'onsen' }); } W.steam.push([x - 7, h + .4, s + 4], [x + 8, h + .4, s]);
     for (const q of [-1, 1]) W.solid('wood', x + q * 5, h - 1, s + 15, .4, 5.4, .4, { color: '#5b3a26' }); W.sign('signB', 28, x, h + 3.4, s + 15.2, 9.6, 1.3); W.pier(x, s + 28, s + 92, 4, .3); W.solid('wood', x, h - 2.4, s + 26, 4, 2.2, 5, { color: '#a88a66' }); W.boats.push(['motor', x + 3.8, s + 82, 0], ['jetski', x - 3.2, s + 82, 0]);
-    for (let k = 0; k < 220; k++) { const a = R() * 6.28, r = 90 + R() * 115, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, g = W.base(px, pz); if (g < 2.4 || g > 34 || Math.hypot(px - x, pz - s) < 36) continue; W.tree(R() < .6 ? 'cedar' : 'palm', px, pz, R.range(.8, 1.5)); }
+    for (let k = 0; k < 220; k++) { const a = R() * 6.28, r = 90 + R() * 115, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, g = W.base(px, pz); if (g < 2.4 || g > 34 || onSite(px, pz) || Math.hypot(px - x, pz - s) < 36) continue; W.tree(R() < .6 ? 'cedar' : 'palm', px, pz, R.range(.8, 1.5)); }
   }
   { // 灯台島: 階段で上がれる灯台
     const { x, z } = LIGHT, F = 7, put = f => (m, px, y, pz, w, hh, d, color, ghost) => { b.box(m, x + px, G + f * H + y, z + pz, w, hh, d, { color, u: .5, v: .5 }); if (!ghost) W.col.box(x + px, z + pz, w, d, G + f * H + y, G + f * H + y + hh); }, T = F * H;
@@ -67,4 +72,5 @@ export function isles(W) {
     const { x, z } = LOST; W.flat('concrete', x, z, 66, 62, .14, '#a9a59c', .4); W.port(x, z); for (let k = 0; k < 9; k++) { const a = k / 9 * 6.28, h = R.range(1.4, 5), px = x + Math.cos(a) * 58, pz = z + Math.sin(a) * 58; b.at('concrete', new THREE.CylinderGeometry(.7, .85, h, 10), px, G + h / 2, pz, '#a39c8c'); W.col.box(px, pz, 1.4, 1.4, 0, h); } W.planes.push({ type: 'heli', x: x + 6, z: z + 44, h: 1.2 });
     for (let k = 0; k < 90; k++) { const a = R() * 6.28, r = 46 + R() * 44, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (LOST.no(px, pz) || Math.hypot(px - x - 6, pz - z - 44) < 14 || Math.abs(px - x) < 5) continue; W.tree('palm', px, pz, R.range(.9, 1.5)); } bush(W, x - 44, z + 8); bush(W, x + 46, z - 12); W.pier(x, z - 158, z - 80, 4, .25); W.boats.push(['motor', x + 3.8, z - 146, 0], ['fishing', x - 5, z - 142, 0]);
   }
+  shores(W); W.rng = old; for (const id of ISLE_IDS) isleLot(W, id);
 }
