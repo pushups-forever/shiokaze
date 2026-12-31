@@ -11,6 +11,7 @@ export const MENU = {
   7: [['焼きたてメロンパン', 320, 25, 10], ['カツサンド', 580, 45, 20], ['あんぱん', 200, 20, 5]],
   11: [['おまかせ寿司', 3200, 85, 60], ['海鮮丼', 1800, 70, 40], ['かっぱ巻き', 400, 20, 5]],
   mart: [['おにぎり', 160, 18, 5, 1], ['ナギマートの唐揚げ', 280, 26, 10, 1], ['まぐろ弁当', 680, 50, 20, 1], ['スポーツドリンク', 170, 6, 15, 1]],
+  kiosk: [['塩むすび', 170, 20, 5, 1], ['サンドイッチ', 320, 30, 10, 1], ['冷凍みかん', 250, 12, 15, 1], ['お茶', 150, 4, 12, 1]],
   vend: [['缶コーヒー', 140, 4, 10], ['コーンポタージュ', 160, 12, 20], ['おでん缶', 350, 24, 20]],
   fami: [['ハンバーグ定食', 1400, 80, 45], ['お子さまランチ', 700, 45, 25], ['チョコパフェ', 850, 30, 30], ['ドリンクバー', 350, 8, 15]],
   burger: [['岬バーガー', 520, 42, 15, 1], ['ダブル岬バーガー', 890, 65, 25, 1], ['ポテト', 330, 22, 5, 1]],
@@ -20,7 +21,7 @@ export const MENU = {
   yatai: [['たこ焼き', 500, 30, 10, 1], ['焼きそば', 600, 42, 10, 1], ['りんごあめ', 400, 15, 10, 1]],
 };
 const YUM = ['うまい！', 'しみる〜！', 'おかわりしたい！', '生きててよかった！', 'ほっぺが落ちた！'];
-export function eat([n, , f, h], quiet) { const P = game.player; game.food = Math.min(100, game.food + f); P.hp = Math.min(100, P.hp + h); P.sta = 1; game.sfx.okay(); game.starveT = 0; if (!quiet) game.ui.toast(`${n}、${pick(YUM)} おなか +${f}`, 'good'); }
+export function eat([n, , f, h], quiet) { const P = game.player; if ((game.buffs?.bite || 0) > game.clock) f = Math.round(f * 1.5); game.food = Math.min(100, game.food + f); P.hp = Math.min(100, P.hp + h); P.sta = 1; game.sfx.okay(); game.starveT = 0; if (!quiet) game.ui.toast(`${n}、${pick(YUM)} おなか +${f}`, 'good'); }
 // メニュー画面。[4] が 1 の品は、持ち帰って あとで食べられる
 export function menu(title, key, more = []) {
   const L = MENU[key], buy = (q, bag) => { if (game.money < q[1]) { game.sfx.bad(); return game.ui.toast(`あと${yen(q[1] - game.money)}足りない`, 'bad'); } if (bag && game.bag.length >= 8) return game.ui.toast('カバンがいっぱい（8つまで）', 'bad'); game.money -= q[1]; game.sfx.cash(); if (bag) { game.bag.push(q); game.ui.toast(`${q[0]}をカバンに入れた（${game.bag.length}つ）。「食べる」ボタンで食べられる`, 'good'); } else eat(q); game.ui.wallet(); };

@@ -1,6 +1,7 @@
 // 車と飛行機: 形・運転の物理・街を流れる交通
 import * as THREE from 'three';
 import { clamp, lerp, damp, angDiff, rand, pick, Builder, smooth } from './util.js';
+import { apply } from './custom.js';
 import { game } from './state.js';
 import { SEA } from './world.js';
 import { nodeX, nodeZ, isNode, isBridge, bridgeY, cityAt, onGrid, NODES } from './grid.js';
@@ -120,7 +121,7 @@ export class Vehicle {
     this.type = type; const T = this.T = TYPES[type], m = mats(); this.color = color ||= T.col ? pick(T.col) : T.boat ? (type === 'speed' ? pick(['#c3141f', '#1b1d20', '#f0b429', '#1f5f78']) : type === 'yacht' ? pick(['#101418', '#f5f7f7']) : type === 'mega' ? '#14283c' : type === 'jetski' ? pick(['#e4572e', '#f0b429', '#2f8fa0']) : type === 'motor' ? pick(['#f4f1e8', '#b8302a', '#1f5f78']) : '#eef0f0') : type === 'heli' ? '#f0b429' : T.police || T.taxi || T.bus || type === 'jet' || type === 'prop' ? '#eef0f0' : type === 'truck' ? pick(['#eef0f0', '#8fa9b5']) : type === 'sports' ? pick(['#c3141f', '#f0b429', '#1b1d20', '#2f5fa0']) : type === 'super' ? pick(['#e0a81a', '#b3131f', '#2f8f4a', '#e2672d']) : type === 'hyper' ? '#f2f3f3' : type === 'limo' ? pick(['#101214', '#101214', '#26303c', '#e9ebec']) : type === 'suv' ? pick(['#17191b', '#e9ebec', '#3d4a3c', '#7d868c']) : type === 'coupe' ? pick(['#f2f3f3', '#c3141f', '#3a6ea5']) : pick(PAINTS); const y = (T.boat ? null : bridgeY(x, z)) ?? game.world.ground(x, z, T.plane ? 9 : 3);
     Object.assign(this, { x, y, z, h, vx: 0, vy: 0, vz: 0, av: 0, steer: 0, thr: 0, hp: 100, mode: 'parked', pitch: 0, roll: 0, rp: 0, rr: 0, spin: 0, air: 0, t: 0, spd: 0 }); this.g = new THREE.Group(); this.g.rotation.order = 'YXZ'; this.body = new THREE.Group(); this.g.add(this.body);
     if (T.boat) this.y = SEA; const P = T.cust ? rideParts(type, KIT) : T.boat || T.bike || T.heli ? extraParts(type) : T.plane ? planeParts(type) : carParts(type), add = (g, mat, par = this.body) => { const q = new THREE.Mesh(g, mat); q.castShadow = true; q.receiveShadow = true; par.add(q); return q; };
-    this.pm = add(P.paint, paint(color, T.shine)); add(P.det, m.det); if (P.glass) add(P.glass, m.glass).castShadow = false; if (P.head) this.hl = add(P.head, m.head); if (P.tail) this.tail = add(P.tail, m.tail); if (P.glow) add(P.glow, game.world.mats.glow); if (P.win) add(P.win, new THREE.MeshStandardMaterial({ color: '#1c2b35', roughness: .1, metalness: .6, emissive: '#ffd9a0', emissiveIntensity: 0 })); if (P.red1) { this.r1 = add(P.red1, m.redOff); this.r2 = add(P.red2, m.redOff); }
+    this.pm = add(P.paint, paint(color, T.shine)); add(P.det, m.det); if (P.glass) (this.glassMesh = add(P.glass, m.glass)).castShadow = false; if (P.head) this.hl = add(P.head, m.head); if (P.tail) this.tail = add(P.tail, m.tail); if (P.glow) add(P.glow, game.world.mats.glow); if (P.win) add(P.win, new THREE.MeshStandardMaterial({ color: '#1c2b35', roughness: .1, metalness: .6, emissive: '#ffd9a0', emissiveIntensity: 0 })); if (P.red1) { this.r1 = add(P.red1, m.redOff); this.r2 = add(P.red2, m.redOff); }
     if (P.prop) { this.prop = add(P.prop, m.det); this.prop.position.set(...P.propAt); this.disc = add(P.disc, m.disc); this.disc.position.set(P.propAt[0], P.propAt[1], P.propAt[2] + .05); this.disc.castShadow = false; }
     if (P.rotor) { this.rotor = add(P.rotor, P.rotGlow ? game.world.mats.glow : m.det); this.rotor.position.set(...P.rotAt); if (P.rot2) { this.rot2 = add(P.rotor, m.det); this.rot2.position.set(...P.rot2); } } this.wh = []; if (P.wheel && T.bike) for (const z of [T.wb / 2, -T.wb / 2]) { const w = add(P.wheel, m.tire); w.position.set(0, T.r, z); w.rotation.order = 'YXZ'; w.userData.f = z > 0; this.wh.push(w); } else if (P.wheel) for (const s of [1, -1]) for (const z of T.ax || [T.wb / 2, -T.wb / 2]) { const w = add(P.wheel, m.tire, this.g); w.position.set(s * (T.tw ?? T.W / 2 - .09), T.r, z); w.rotation.order = 'YXZ'; w.userData.f = z > 0; this.wh.push(w); }
     game.scene.add(this.g); this.sync(0);
@@ -129,7 +130,9 @@ export class Vehicle {
   get fwd() { return this.vx * Math.sin(this.h) + this.vz * Math.cos(this.h); }
   setDriver(geo) { if (!this.driver) { this.driver = new Human(geo, .94); this.body.add(this.driver.root); } this.driver.mesh.geometry = geo; const t = this.T; if (t.seat) { this.driver.root.position.set(...t.seat); this.driver.root.visible = !t.hideD; return; } this.driver.root.position.set(t.plane ? 0 : -t.W * .22, t.type === 'jet' ? 2.6 : t.plane ? 1.05 : t.bus ? .75 : t.H > 1.6 ? .32 : t.H < 1.3 ? .02 : .13, t.plane ? .35 : t.truck ? .8 : t.bus ? 4.1 : t.H < 1.3 ? -.22 : .02); this.driver.root.visible = this.type !== 'jet'; }
   clearDriver() { if (this.driver) { this.body.remove(this.driver.root); this.driver = null; } }
-  recolor(c) { this.color = c; if (this.burnt) return; this.pm.material = paint(c, this.T.shine); }
+  recolor(c) { this.color = c; if (this.burnt) return; apply(this, paint); }
+  // 見た目のカスタム。k: 仕上げやホイールなど、c: 車体の色
+  dress(k, c = this.color) { this.color = c; this.cus = k && Object.values(k).some(Boolean) ? { ...k } : null; apply(this, paint); }
   remove() { game.scene.remove(this.g); this.dead = true; }
   siren(on, t) { if (!this.r1) return; const k = on && (t * 2.4 % 1) < .5; this.r1.material = on && k ? M.redOn : M.redOff; this.r2.material = on && !k ? M.redOn : M.redOff; }
   sync(dt) {
@@ -138,7 +141,7 @@ export class Vehicle {
     if (this.T.heli) { this.rs = damp(this.rs || 0, this.driver ? 26 : 0, .9, dt); if (this.rotor) this.rotor.rotation.y += dt * this.rs * (this.type === 'ufo' ? .3 : 1); if (this.rot2) this.rot2.rotation.y -= dt * this.rs; } if (this.prop) { const s = this.thr; this.prop.rotation.z += dt * (s * 60 + (this.driver ? 9 : 0)); this.disc.visible = s > .15; }
     if (this.hl) this.hl.material = this.driver ? M.head : M.headOff; if (this.tail) this.tail.material = this.braking ? M.brake : M.tail; if (this.driver) this.driver.pose(this.T.bike || this.type === 'jetski' ? 'ride' : 'sit', this.steer, dt || .016);
   }
-  char() { if (!M.burn) M.burn = new THREE.MeshStandardMaterial({ color: '#17130f', roughness: 1 }); this.body.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) o.material = M.burn; }); for (const w of this.wh) w.material = M.burn; this.hl = this.tail = this.r1 = null; }
+  char() { if (!M.burn) M.burn = new THREE.MeshStandardMaterial({ color: '#17130f', roughness: 1 }); this.body.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) o.material = M.burn; }); for (const w of this.wh) w.material = M.burn; if (this.neonM) { this.g.remove(this.neonM); this.neonM = null; } this.hl = this.tail = this.r1 = null; }
   hurt(d) { this.hp = Math.max(0, this.hp - d); }
   // 運転。inp = {thr:-1..1, st:-1..1(左+), hand}
   // ドリフト。速度を出して曲がり続けるだけで入り（ハンドブレーキならすぐ）、ハンドルで角度と曲がり具合を決める。d: 向き、t: 続いた時間

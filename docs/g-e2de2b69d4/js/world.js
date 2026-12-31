@@ -12,6 +12,7 @@ import { jewel } from './jewel.js';
 import { foodBlock } from './food.js';
 import { LANDS, EXTRA, EAST_TEXT, east, bayD, gloss, scramble, screens } from './east.js';
 import { STATIONS, entrance, monorail } from './transit.js';
+import { bankHall } from './bank.js';
 import { clamp, lerp, smooth, seeded, fbm, noise, canvasTex, Builder, Colliders, loft, rand } from './util.js';
 
 export const SEA = -1.6, G = .15;                         // 海面と歩道の高さ
@@ -207,7 +208,7 @@ export class World {
   patch(x, z) { for (const p of this.patches) if (x >= p.x0 && x < p.x1 && z >= p.z0 && z < p.z1) return p; return null; }
   // 地面の高さ。y を渡すと、その高さから乗れる屋根や床も見る
   ground(x, z, y = 1e9) {
-    let h = this.base(x, z, y);
+    const q = this.hole?.(x, z, y); if (q !== null && q !== undefined) return q; let h = this.base(x, z, y);
     if (y < 1e8) { const t = this.col.top(x, z, y + .55); if (t > h) h = t; }
     return h;
   }
@@ -242,7 +243,7 @@ export class World {
   }
   lamp(x, z, ry) { this.props.push({ t: 'lamp', x, z, y: this.ground(x, z), ry }); }
   prop(t, x, z, ry = 0) { this.props.push({ t, x, z, y: this.ground(x, z), ry }); }
-  tree(t, x, z, s = 1, tint) { if (t === 'cherry') { t = 'round'; tint = '#ffb3c4'; } else if (t === 'snow') { t = 'cedar'; tint = '#e8f2f5'; } this.trees[t].push([x, this.ground(x, z), z, s, this.rng() * 6.3, tint]); this.col.box(x, z, .5 * s, .5 * s, -5, 90); }
+  tree(t, x, z, s = 1, tint) { if (z > 1286 && z < 1294 && [120, 1120, 2080].some(q => Math.abs(x - q) < 24)) return; if (t === 'cherry') { t = 'round'; tint = '#ffb3c4'; } else if (t === 'snow') { t = 'cedar'; tint = '#e8f2f5'; } this.trees[t].push([x, this.ground(x, z), z, s, this.rng() * 6.3, tint]); this.col.box(x, z, .5 * s, .5 * s, -5, 90); }
 
   tower(x, z, w, d, h, st, face, kind0) {
     const b = this.b, R = this.rng, tint = R.pick(['#ffffff', '#f1ece2', '#dfe5ea', '#ead9c6', '#d5dcd6', '#c9d2dc']), fl = 3.4, base = 4.4, sky = h > 70; h = base + Math.round((h - base) / fl) * fl;
@@ -343,7 +344,7 @@ export class World {
       else if (t === 'hideout') { garage(this, x - 14, z + 11); this.tower(x + 13, z + 12, 26, 28, R.range(12, 24), 1, 'S'); this.towerRow(x, z - 17, R); }
       else if (BANKS[t]) {
         const [sg, nm] = BANKS[t]; this.post(x, z + 22.8, 3.6, 'bank');
-        this.room(x, z + 8, 30, 26, 5.4, { wall: '#d9d2c2', floor: '#e8ded0', glassFront: true, doorW: 3.4, ceil: '#f4efe2' }); this.b.box('f0', x, G + 5.6, z + 8, 30, 44.2, 26, { faces: 'xXzZ', u: 1 / 25.6, v: 1 / 27.2, color: '#e8e2d2' }); b.box('concrete', x, G + 49.8, z + 8, 30.6, .8, 26.6, { color: '#ddd' }); this.col.box(x, z + 8, 30, 26, G + 5.6, G + 49.8 + .8); for (const s of [-1, 1]) { b.box('plain', x + s * 14.9, G + 50.6, z + 8, .4, 1.1, 26, { color: '#e8e2d2' }); this.rail(x + s * 14.9, z + 8, .4, 26, G + 50.6, 1.1); b.box('plain', x, G + 50.6, z + 8 + s * 12.9, 30, 1.1, .4, { color: '#e8e2d2' }); this.rail(x, z + 8 + s * 12.9, 30, .4, G + 50.6, 1.1); } this.sign('signB', sg, x, G + 3.9, z + 21.4, 13, 1.7); this.vaults.push({ x, z: z - 1.6, cd: 0, name: nm }); if (t !== 'bank') this.lights.push([x, z + 8, G + 4.6, 80]); for (const s of [-1, 1]) this.places.push({ x: x + s * 8.6, z: z + 2.6, y: G, kind: 'teller', name: nm, cd: 0, keeper: { x: x + s * 8.6, z: z - .3, h: 0 } });
+        this.room(x, z + 8, 30, 26, 5.4, { wall: '#d9d2c2', floor: '#e8ded0', glassFront: true, doorW: 3.4, ceil: '#f4efe2' }); this.b.box('f0', x, G + 5.6, z + 8, 30, 44.2, 26, { faces: 'xXzZ', u: 1 / 25.6, v: 1 / 27.2, color: '#e8e2d2' }); b.box('concrete', x, G + 49.8, z + 8, 30.6, .8, 26.6, { color: '#ddd' }); this.col.box(x, z + 8, 30, 26, G + 5.6, G + 49.8 + .8); for (const s of [-1, 1]) { b.box('plain', x + s * 14.9, G + 50.6, z + 8, .4, 1.1, 26, { color: '#e8e2d2' }); this.rail(x + s * 14.9, z + 8, .4, 26, G + 50.6, 1.1); b.box('plain', x, G + 50.6, z + 8 + s * 12.9, 30, 1.1, .4, { color: '#e8e2d2' }); this.rail(x, z + 8 + s * 12.9, 30, .4, G + 50.6, 1.1); } this.sign('signB', sg, x, G + 3.9, z + 21.4, 13, 1.7); this.vaults.push({ x, z: z - 1.6, cd: 0, name: nm }); if (t !== 'bank') this.lights.push([x, z + 8, G + 4.6, 80]); bankHall(this, x, z, nm);
         for (const s of [-1, 1]) for (const k of [0, 1]) { b.at('concrete', cyl(.5, .6, 5.4, 16), x + s * 8, G, z + 2 + k * 11, '#efe8d8'); this.col.box(x + s * 8, z + 2 + k * 11, 1, 1, 0, 5); }
         for (const s of [-1, 1]) { this.solid('wood', x + s * 8.6, G, z + 1, 11, 1.1, .8, { color: '#7a4f30' }); this.solid('plain', x + s * 9.3, G, z - 1.6, 11.4, 5.4, .3, { color: '#c4bba6' }); }
         b.at('metal', new THREE.TorusGeometry(2, .35, 10, 28), x, G + 2, z - 4.6, '#aeb6ba'); b.at('metal', new THREE.CylinderGeometry(1.7, 1.7, .5, 28).rotateX(Math.PI / 2), x, G + 2, z - 4.8, '#ccd2d4'); b.at('metal', new THREE.TorusGeometry(.6, .07, 8, 20), x, G + 2, z - 4.4, '#d8b45a'); for (let k = 0; k < 3; k++) b.at('metal', new THREE.BoxGeometry(1.3, .08, .08), x, G + 2, z - 4.4, '#d8b45a', 0, 1, 1, 1, 0, k * Math.PI / 3);
