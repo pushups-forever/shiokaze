@@ -14,7 +14,8 @@ import { LANDS, EXTRA, EAST_TEXT, east, bayD, gloss, scramble, screens } from '.
 import { STATIONS, entrance, monorail } from './transit.js';
 import { bankHall } from './bank.js';
 import { ESTLAND, estateBase } from './estate.js';
-import { estateLot } from './homes.js';
+import { bloom } from './decor.js';
+import { estateLot, skyLot } from './homes.js';
 import { highway } from './highway.js';
 import { facade as deco } from './facade.js';
 import { sora } from './sora.js';
@@ -173,7 +174,7 @@ export class World {
     for (const p of this.patches) this.group.add(p.mesh(this.mats.terrain));
     this.inner = new THREE.Group(); this.group.add(this.inner); const flat = ['asphalt', 'pave', 'mark', 'grass', 'glow', 'signH', 'signV', 'signB', 'signC', 'signD', 'led', 'news', 'concrete', ...'gyr'.split('').flatMap(c => ['s' + c + 0, 's' + c + 1])];
     const flush = () => { b.lazy(this.group, flat); this.bi.lazy(this.inner, Object.keys(this.mats)); }; // 寸法だけ控えて、近づいた区画から形にする（showInner）
-    this.roads(); this.city(); this.airport(); this.coast(); this.piers(); this.mountain(); this.treasure(); flush(); west(this); flush(); south(this); isles(this); marinas(this); flush(); east(this); monorail(this); flush(); highway(this); estateBase(this); flush(); estateLot(this); airDesks(this); flush(); this.airStation(); flush(); this.bt.lazy(this.group, flat); for (const [i, j] of [[4, 3], [4, 4], [-8, 3], [3, 19], [5, 19], [18, 21], [30, 21], [30, 8]]) scramble(this, i, j); flush();
+    this.roads(); this.city(); this.airport(); this.coast(); this.piers(); this.mountain(); this.treasure(); flush(); west(this); flush(); south(this); isles(this); marinas(this); flush(); east(this); monorail(this); flush(); highway(this); estateBase(this); flush(); estateLot(this); skyLot(this); airDesks(this); flush(); this.airStation(); flush(); this.bt.lazy(this.group, flat); for (const [i, j] of [[4, 3], [4, 4], [-8, 3], [3, 19], [5, 19], [18, 21], [30, 21], [30, 8]]) scramble(this, i, j); flush();
     this.finish();
   }
   // 近くの区画だけを形にして見せ、遠くなった区画は捨てる。1回に作る量は、とつぜん遠くへ移ったとき以外は小分けにする
@@ -346,7 +347,7 @@ export class World {
       else if (t === 'home') { houses([-1]); this.home(); this.house(x + 21.7, z + 14.5, 1); this.house(x - 22.4, z + 14.5, 1); }
       else if (t === 'konbini') { o.res ? houses([-1]) : this.towerRow(x, z - 15, R); this.konbini(x - 14, z + 10); this.tower(x + 17, z + 14, 20, 24, 20, 2, 'S'); }
       else if (t === 'park') this.park(x, z, i + ',' + j); else if (t === 'sora') sora(this, x, z); else if (EXTRA[t]) EXTRA[t](this, x, z); else if (t === 'food') foodBlock(this, x, z); else if (t === 'port') this.port(x, z);
-      else if (SHOPS[t]) showroom(this, x, z, SHOPS[t]); else if (t === 'mansion' || t === 'palace') lot(this, t, x, z); else if (t === 'lots') { lot(this, 'cottage', x - 14.6, z, 27, 56); lot(this, 'modern', x + 14.6, z, 27, 56); }
+      else if (SHOPS[t]) showroom(this, x, z, SHOPS[t]); else if (t === 'mansion' || t === 'palace' || t === 'kinryu') lot(this, t, x, z); else if (t === 'lots') { lot(this, 'cottage', x - 14.6, z, 27, 56); lot(this, 'modern', x + 14.6, z, 27, 56); }
       else if (t === 'sky') skyTower(this, x, z); else if (t.startsWith('jewel')) jewel(this, x, z, t);
       else if (t === 'hideout') { garage(this, x - 14, z + 11); this.tower(x + 13, z + 12, 26, 28, R.range(12, 24), 1, 'S'); this.towerRow(x, z - 17, R); }
       else if (BANKS[t]) {
@@ -428,8 +429,8 @@ export class World {
   finish() {
     const G0 = this.group, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), col = new THREE.Color(), T = this.tg ||= TREES();
     for (const k in this.trees) { // 遠くの木を省くため区画ごとに分ける
-      const cells = new Map(); for (const t of this.trees[k]) { const c = Math.floor(t[0] / 200) + ',' + Math.floor(t[2] / 200); cells.has(c) ? cells.get(c).push(t) : cells.set(c, [t]); }
-      for (const L of cells.values()) { const m = new THREE.InstancedMesh(T[k], this.mats.leaf, L.length); L.forEach((t, i) => { m.setMatrixAt(i, M.compose(P.set(t[0], t[1] - .1, t[2]), Q.setFromEuler(E.set(0, t[4], 0)), S.set(t[3], t[3] * (.9 + (i % 5) * .06), t[3]))); m.setColorAt(i, col.set(t[5] || '#fff')); }); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.userData.tree = { round: 620, cedar: 1150, palm: 900, bush: 300 }[k]; G0.add(m); }
+      const cells = new Map(); for (const t of this.trees[k]) { const c = Math.floor(t[0] / 200) + ',' + Math.floor(t[2] / 200) + (t[5] || ''); cells.has(c) ? cells.get(c).push(t) : cells.set(c, [t]); }
+      for (const L of cells.values()) { const m = new THREE.InstancedMesh(L[0][5] === '#ffb3c4' ? bloom(this, k, L[0][5]) : T[k], this.mats.leaf, L.length); L.forEach((t, i) => { m.setMatrixAt(i, M.compose(P.set(t[0], t[1] - .1, t[2]), Q.setFromEuler(E.set(0, t[4], 0)), S.set(t[3], t[3] * (.9 + (i % 5) * .06), t[3]))); m.setColorAt(i, col.set(t[5] && t[5] !== '#ffb3c4' ? t[5] : '#fff')); }); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.userData.tree = { round: 620, cedar: 1150, palm: 900, bush: 300 }[k]; G0.add(m); }
     }
     const w = []; for (const [x, y, z, z1] of this.wires) for (const o of [-.8, 0, .8]) for (let k = 0; k < 8; k++) for (const q of [k, k + 1]) { const t = q / 8; w.push(x + o, y - Math.sin(t * Math.PI) * .9, lerp(z, z1, t)); }
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(w, 3)); G0.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: '#26282a' })));
@@ -466,6 +467,7 @@ export class World {
     for (const [a, c] of [[0, x], [1, z]]) for (const k of 'gyr') { const m = this.mats['s' + k + a]; m.color.copy(k === c ? m.userData.on : m.userData.off); }
   }
   setNight(n) {
+    this.mats.flood.emissiveIntensity = n * .3; this.mats.goldlit.emissiveIntensity = .1 + n * .24;
     for (const k of ['f0', 'f1', 'f2', 'f3', 'f4']) this.mats[k].emissiveIntensity = n * .85; this.mats.shop.emissiveIntensity = n * 1.1; this.mats.winlit.emissiveIntensity = n * 1.2; this.poolMat.opacity = n * .6; this.headMat.color.set('#ffdca0').multiplyScalar(.35 + n * 1.6); this.pools.visible = n > .03;
     for (const k of ['signH', 'signV', 'signB', 'signC', 'signD', 'led', 'news']) this.mats[k].color.setScalar(lerp(.72, 1.05, n)); this.mats.glow.color.setScalar(lerp(.9, 1.5, n));
   }

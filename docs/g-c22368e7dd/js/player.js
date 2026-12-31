@@ -12,6 +12,7 @@ import { onTrack } from './west.js';
 import { menu, eat } from './food.js';
 import { fun, inMyHome } from './furniture.js';
 import { openRamp, rampAct } from './estate.js';
+import { liftAct } from './tenku.js';
 
 // 運転席から見た車内。ダッシュボード、ハンドル、ボンネット
 export function cockpit() {
@@ -97,7 +98,7 @@ const near = (a, r, P) => Math.hypot(a.x - P.x, a.z - P.z) < r;
 export function interaction() {
   const P = game.player, V = game.vehicles, W = game.world, N = game.police, up = game.up; if (P.choke) return null; if (P.hidden?.pos) return game.transit.busy ? null : { label: '降りる', quiet: 1, fn: () => game.transit.off() }; if (P.hidden) return { label: P.hidden.door ? 'シャッターを開けて出る' : '出る', fn: () => P.unhide() }; if (P.busy || P.st === 'fall' || P.st === 'lie' || P.st === 'dive' || P.st === 'chute') return null; if (game.jail.in) return game.jail.act(); if (P.seat) return { label: P.seat.float ? 'うきわからおりる' : '立つ', fn: () => P.stand() }; const fa = game.furn.act(); if (fa) return fa; const mi = game.missions.interact?.(); if (mi) return mi;
   const hd = !(P.veh && (P.veh.T.plane || P.veh.T.boat)) && W.hides.find(h => (P.veh ? h.door && P.veh.speed < 3 : N.level) && near(h, P.veh ? 3.6 : h.r, P) && Math.abs(P.y - W.base(h.x, h.z)) < 2.5); if (hd) return { label: hd.door ? 'シャッターを閉めて隠れる' : hd.kind === 'bin' ? 'ゴミ箱に隠れる' : 'しげみに隠れる', fn: () => N.level && N.seen ? game.ui.toast('見られてる！ 先に視線を切ろう', 'bad') : P.hide(hd) };
-  const ra = rampAct(); if (ra) return ra;
+  const ra = rampAct() || liftAct(); if (ra) return ra;
   if (P.veh) {
     const v = P.veh; if (!v.T.plane && !v.T.boat && !v.burnt && near(W.genzo, 5.5, P) && v.speed < 3 && !v.mission) { const p = Math.round(v.T.price * (.35 + v.hp / 154) / 1000) * 1000; return { label: `ゲンさんに売る ${yen(p)}`, fn: () => { if (N.level) return game.ui.toast('警察を連れてくるなって！', 'bad'); P.leave(true); v.remove(); game.earn(p, v.T.name + ' 売却'); P.x = W.genzo.x; P.z = W.genzo.z + 7.5; } }; }
     for (const s of W.paintShops) if (!v.T.plane && near(s, 5, P) && v.speed < 3) return { label: N.level ? '塗り替える（手配も消える）' : '車をカスタムする', fn: () => { if (N.level && N.unseen < 1.5) return game.ui.toast('警察に見られてる！ 先にまこう', 'bad'); v.vx = v.vz = 0; game.film = new Tune(v); } };
@@ -116,7 +117,7 @@ export function interaction() {
   for (const q of W.vaults) if (near(q, 3.2, P) && P.y < 2) return q.cd > game.clock ? { label: `金庫は空っぽ。あと${Math.ceil(q.cd - game.clock)}秒でまた満タン`, fn: () => { } } : { label: '大金庫を破る', fn: () => { mini({ title: '大金庫のダイヤル', n: 3, w: .22, sp: 1.1 }, ok => { game.guards.alarm(P.x, P.z, '銀行強盗'); if (!ok) N.min(1, '銀行の警報'); if (ok) { q.cd = game.clock + 180; game.earn(Math.round(rand(2500, 4500)) * 1000, `${q.name}の金庫`); game.fx.cash(P.x, 1.6, P.z - 1, 60); N.min(3, '銀行強盗'); game.missions.flag('vault'); } }); } };
   for (const c of W.cases) if (Math.abs(c.x - P.x) < c.w / 2 + 1.3 && Math.abs(c.z - P.z) < 1.8 && P.y < 2) return c.cd > game.clock ? { label: 'ケースは空っぽだ', fn: () => { }, quiet: 1 } : { label: c.big ? 'ガラスを割ってティアラをうばう' : 'ガラスを割って宝石をうばう', fn: () => smash(c) };
   for (const v of W.vending) if (near(v, 1.3, P)) return { label: '自動販売機', fn: () => menu('自動販売機', 'vend', [{ name: 'けっとばす', sub: '何か出てくるかも…？', btn: 'ける', fn: () => { game.ui.closeShop(); game.sfx.bonk(); game.shake = .25; if (v.cd > game.clock) return game.ui.toast('…もう何も出ない'); if (Math.random() < .5) { v.cd = game.clock + 90; eat(['コーンポタージュ', 0, 15, 40]); } else if (Math.random() < .35) { v.cd = game.clock + 90; game.earn(Math.round(rand(3, 30)) * 100, 'つり銭'); } else { game.ui.toast('足が痛い'); N.crime(.2, v.x, v.z); } } }]) };
-  if (P.y > SEA + .5 && W.ground(P.x + Math.sin(P.h) * 3.6, P.z + Math.cos(P.h) * 3.6) < SEA - .4) return { label: '釣りをする', fn: fish };
+  if (P.y > SEA + .5 && P.y < 20 && W.ground(P.x + Math.sin(P.h) * 3.6, P.z + Math.cos(P.h) * 3.6) < SEA - .4) return { label: '釣りをする', fn: fish };
   if (P.st === 'foot' && inMyHome()) return { label: '家具を買って置く', quiet: 1, fn: () => game.furn.shop() };
   return null;
 }

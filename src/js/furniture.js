@@ -30,7 +30,7 @@ function model(f) { const T = new Builder(game.world.mats, 0), g = new THREE.Gro
 const near = (a, b, r) => Math.hypot(a.x - b.x, a.z - b.z) < r;
 // いま自分の家の中にいるか
 export function inMyHome() {
-  const P = game.player, W = game.world, H = game.homes, h = W.homeBox; if (h && P.x > h.x0 && P.x < h.x1 && P.z > h.z0 && P.z < h.z1 && P.y < 2) return 'first'; for (const l of W.lots) if (H.has(l.id) && Math.abs(P.x - l.x) < l.w / 2 - 1 && Math.abs(P.z - l.z) < l.d / 2 - 1 && P.y > -1) return l.id; return H.has('sky') && near(P, W.sky, 24) && P.y > G + (FLOORS - 1) * FH - 1 ? 'sky' : null;
+  const P = game.player, W = game.world, H = game.homes, h = W.homeBox; if (h && P.x > h.x0 && P.x < h.x1 && P.z > h.z0 && P.z < h.z1 && P.y < 2) return 'first'; for (const l of W.lots) if (H.has(l.id) && Math.abs(P.x - l.x) < l.w / 2 - 1 && Math.abs(P.z - l.z) < l.d / 2 - 1 && P.y > -1 && (!l.high || P.y > l.y - 6)) return l.id; return H.has('sky') && near(P, W.sky, 24) && P.y > G + (FLOORS - 1) * FH - 1 ? 'sky' : null;
 }
 export class Furniture {
   constructor() { this.L = []; this.put = null; }
