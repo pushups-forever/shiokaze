@@ -3,6 +3,7 @@ import { game } from './state.js';
 import { yen, pick, rand } from './util.js';
 import { mini } from './player.js';
 import { KIND } from './furnish.js';
+import { tickets } from './air.js';
 
 const buy = (n, f) => () => { if (game.money < n) { game.sfx.bad(); return game.ui.toast(`あと${yen(n - game.money)}足りない`, 'bad'); } game.money -= n; game.sfx.cash(); f(); game.ui.wallet(); game.save(); };
 export const buff = k => (game.buffs?.[k] || 0) > game.clock;
@@ -13,10 +14,14 @@ function sing([name, , bpm, wave, notes]) {
   const P = game.player, hz = n => 440 * 2 ** ((n - 69) / 12), sp = 60 / bpm; let k = 0, hit = 0; game.ui.closeShop(); game.sfx.duck?.(1); const go = () => { if (k >= notes.length || !P.busy && k > 2 && !game.ui.mg) return; game.sfx.tone?.(hz(notes[k]), sp * .9, wave, wave === 'triangle' ? .2 : .07); if (k % 2 === 0) game.sfx.tone?.(hz(notes[k & ~7]) / 4, sp * 1.6, 'triangle', .22); if (k % 2) game.sfx.noise?.(.05, 6000, .05); k++; setTimeout(go, sp * 1000); };
   go(); let n = 0; const next = () => mini({ title: `♪ ${name}（${n + 1}/5）リズムに合わせて！`, n: 1, w: .24 - n * .02, sp: 1.1 + n * .12 }, ok => { if (ok) hit++; if (++n < 5) return next(); const s = Math.min(100, hit * 18 + Math.round(rand(4, 11))); P.sta = 1; P.hp = Math.min(100, P.hp + 20); game.stats.sing = Math.max(game.stats.sing || 0, s); game.missions.flag('sing'); game.ui.title(`${s}点！`, s > 90 ? '店じゅうが総立ち！' : s > 60 ? 'なかなかの歌声' : 'また練習しよう'); s > 90 ? (game.sfx.fanfare(), game.earn(30000, '歌うま賞金')) : game.sfx.okay(); }); next();
 }
+// 望遠鏡
+function scope(q) { const c = game.camera; let t = 0, f = c.fov; game.film = { slow: 1, update(dt) { t += dt; c.position.set(q.x + Math.sin(q.h) * 1.6, q.y + 1.5, q.z + Math.cos(q.h) * 1.6); const a = q.h + Math.sin(t * .35) * .7, p = -.34 + Math.sin(t * .23) * .12; c.lookAt(c.position.x + Math.sin(a) * 50, c.position.y + p * 50, c.position.z + Math.cos(a) * 50); c.fov = 16; c.updateProjectionMatrix(); game.player.hu.root.visible = false; if (t > 14) this.end(); }, end() { if (this.e) return; this.e = 1; c.fov = f; c.updateProjectionMatrix(); game.film = null; game.player.hu.root.visible = true; document.body.classList.remove('fly'); } }; document.body.classList.add('fly'); game.ui.toast('ゆっくり見わたす。もう一度おすと、もどる'); }
 const near = (L, f) => L.filter(f).sort((a, b) => Math.hypot(a.x - game.player.x, a.z - game.player.z) - Math.hypot(b.x - game.player.x, b.z - game.player.z))[0];
 const lead = (o, n) => { if (!o) return; game.ui.closeShop(); game.guide.set(o.x, o.z, n); game.ui.toast(`${n}までの道を地図に出した`, 'good'); };
 const S = {
   karaoke: q => ['歌う', () => game.ui.list(q.name, SONGS.map(s => ({ name: s[0], sub: s[1], btn: '¥800', fn: buy(800, () => sing(s)) })))],
+  airport: q => ['航空券を買う', () => tickets(q)],
+  scope: q => ['のぞく', () => scope(q)],
   realty: q => ['家をさがす', () => game.ui.shop('home', q)],
   dental: q => ['診察台へ', () => game.ui.list(q.name, [{ name: '虫歯の治療', sub: '体力が全回復', btn: '¥4,000', fn: buy(4000, () => { game.player.hp = 100; game.sfx.tone?.(1800, .5, 'sawtooth', .04, 2400); game.ui.toast('キーン…！ 終わった！ 体力全回復', 'good'); }) }, { name: 'ピカピカに磨く', sub: '10分間、食べものの効きめが1.5倍', btn: '¥8,000', fn: buy(8000, () => give('bite', 600, '歯がピカピカ！ 食べものの効きめ1.5倍（10分）')) }])],
   massage: q => ['もんでもらう', () => game.ui.list(q.name, [{ name: '全身ほぐしコース', sub: '体力が全回復。4分間、走ってもつかれない', btn: '¥4,500', fn: buy(4500, () => { game.player.hp = 100; give('run', 240, 'ほぐれた〜！ 4分間、走ってもつかれない'); }) }])],

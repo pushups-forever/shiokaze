@@ -82,6 +82,7 @@ export class Human {
     else if (st === 'hands') { R.armL[2] = 2.4; R.armR[2] = -2.4; R.foreL[2] = .5; R.foreR[2] = -.5; R.head[0] = .1; R.armL[0] = Math.sin(t * 14) * .05; }
     else if (st === 'fall') { const s = Math.sin(t * 11); R.armL[2] = 1.6 + s * .5; R.armR[2] = -1.6 + s * .5; R.legL[0] = -.5 + s * .4; R.legR[0] = -.2 - s * .4; R.shinL[0] = R.shinR[0] = .7; }
     else if (st === 'lie') { R.armL[2] = 1.1; R.armR[2] = -1.3; R.legL[2] = .25; R.legR[2] = -.2; R.shinR[0] = .5; }
+    else if (st === 'relax') { R.armL[2] = 2.5; R.armR[2] = -2.5; R.foreL[2] = 1.5; R.foreR[2] = -1.5; R.legL[2] = .1; R.legR[2] = -.12; R.shinR[0] = .35; R.legR[0] = -.2; R.head[0] = .18 + Math.sin(t * .8) * .03; R.spine[0] = Math.sin(t * 1.1) * .02; }
     else if (st === 'angry') { R.armR[0] = -2.3 + Math.sin(t * 13) * .35; R.foreR[0] = -1; R.armL[2] = .5; R.foreL[0] = -1.3; R.foreL[2] = -.6; R.spine[0] = .1; R.head[1] = Math.sin(t * 6) * .12; }
     else if (st === 'grab') { R.armL[0] = R.armR[0] = -1.35; R.foreL[0] = R.foreR[0] = -.3; R.spine[0] = .25; const s = Math.sin(t * 9) * .3; R.legL[0] = s; R.legR[0] = -s; R.shinL[0] = R.shinR[0] = .3; }
     else if (st === 'choke') { const s = Math.sin(t * 8) * .06; R.armR[0] = -1.75 + s; R.armR[2] = .75; R.foreR[0] = -1.5; R.foreR[2] = .5; R.armL[0] = -1.55 - s; R.armL[2] = -.5; R.foreL[0] = -1.7; R.spine[0] = -.12 + s; R.legL[0] = -.35; R.shinL[0] = .3; R.legR[0] = .3; R.shinR[0] = .15; hy = -.06; }

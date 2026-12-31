@@ -2,13 +2,14 @@
 import * as THREE from 'three';
 import { clamp, yen } from './util.js';
 import { game } from './state.js';
+import { inEstate } from './estate.js';
 import { PATH, SEA } from './world.js';
 import { NODES, nodeX, nodeZ, hops, isNode, bridgeY, onGrid, cityAt } from './grid.js';
 
 const N = 46, GAP = 6.5, D = [[1, 0], [0, 1], [-1, 0], [0, -1]], $ = id => document.getElementById(id);
 const near = (x, z, r = 130) => NODES.filter(n => Math.abs(nodeX(n[0]) - x) < r && Math.abs(nodeZ(n[1]) - z) < r);
 // 街の外へのびる道。[入口の交差点, 途中の点…]
-const outside = p => { if (cityAt(p.x, p.z, 45) || bridgeY(p.x, p.z) !== null) return null; if (p.x > 330 && p.x < 800 && p.z > -460 && p.z < 460) return { n: [8, 3], via: [{ x: 402, z: 0 }] }; if (p.z < -245 && p.z > -660 && p.x > -260 && p.x < 260) { let k = 0, e = 1e9; PATH.forEach((q, i) => { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < e) { e = d; k = i; } }); return { n: [4, 0], via: PATH.slice(0, k + 1).filter((q, i) => i % 5 === 0 || i === k) }; } if (p.x < -560 && p.z < -245 && p.z > -760) return { n: [-7, 0], via: [{ x: -880, z: -330 }] }; if (p.x > -420 && p.x < -320 && p.z > -60 && p.z < 660) { const j = clamp(Math.round((p.z + 240) / 80), 2, 11); return { n: [0, j], via: [] }; } return { sea: 1 }; };
+const outside = p => { if (inEstate(p.x, p.z, 4) && bridgeY(p.x, p.z) === null) return { n: [19, 10], via: [{ x: 1200, z: 548 }, { x: 1200, z: 424 }] }; if (cityAt(p.x, p.z, 45) || bridgeY(p.x, p.z) !== null) return null; if (p.x > 330 && p.x < 800 && p.z > -460 && p.z < 460) return { n: [8, 3], via: [{ x: 402, z: 0 }] }; if (p.z < -245 && p.z > -660 && p.x > -260 && p.x < 260) { let k = 0, e = 1e9; PATH.forEach((q, i) => { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < e) { e = d; k = i; } }); return { n: [4, 0], via: PATH.slice(0, k + 1).filter((q, i) => i % 5 === 0 || i === k) }; } if (p.x < -560 && p.z < -245 && p.z > -760) return { n: [-7, 0], via: [{ x: -880, z: -330 }] }; if (p.x > -420 && p.x < -320 && p.z > -60 && p.z < 660) { const j = clamp(Math.round((p.z + 240) / 80), 2, 11); return { n: [0, j], via: [] }; } return { sea: 1 }; };
 export function route(a, b) {
   const A = outside(a), B = outside(b), P0 = { x: a.x, z: a.z }, P1 = { x: b.x, z: b.z }; if (Math.hypot(a.x - b.x, a.z - b.z) < 60 || A?.sea || B?.sea || A && B && A.n?.[0] === B.n?.[0]) return [P0, P1];
   const S = A?.n ? [A.n] : near(a.x, a.z), E = B?.n ? [B.n] : near(b.x, b.z); if (!S.length || !E.length) return [P0, P1]; let best = 1e9, s, e; const da = n => A?.n ? 0 : Math.abs(nodeX(n[0]) - a.x) + Math.abs(nodeZ(n[1]) - a.z), db = n => B?.n ? 0 : Math.abs(nodeX(n[0]) - b.x) + Math.abs(nodeZ(n[1]) - b.z);

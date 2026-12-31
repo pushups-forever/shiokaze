@@ -7,13 +7,17 @@ export const blockX = i => -280 + 80 * i, blockZ = j => -200 + 80 * j;
 for (const c of CITIES) Object.assign(c, { x0: nodeX(c.i0) - 7, x1: nodeX(c.i1) + 7, z0: nodeZ(c.j0) - 7, z1: nodeZ(c.j1) + 7 });
 // 大橋。XB は東西（東の端の x と z）、ZB は南北（x と北の端の z）
 export const XB = [{ x: -320, z: -160, name: '月見大橋' }, { x: 800, z: 1360, name: '金剛大橋' }, { x: 1760, z: 1360, name: '夜桜大橋' }], ZB = [{ x: 0, z: 640, name: '星浜大橋' }, { x: 2080, z: 800, name: '雪華大橋' }];
-export const isBridge = (i, j) => j === BJ && i < 0 && i > WI1 || i === 4 && j >= NZ && j < SJ0 || j === 20 && (i > 10 && i < 14 || i > 22 && i < 26) || i === 30 && j > 13 && j < 18;
+// 潮風ハイウェイ。rx: 島への出口の x  rz: 出口の道のおわり  h: 路面の高さ
+export const HW = { z: 560, x0: 320, x1: 1760, h: 14, rx: 1200, rz: 429 };
+export const hwY = x => HW.h * smooth(HW.x0 + 20, HW.x0 + 130, x) * smooth(HW.x1 - 20, HW.x1 - 130, x);
+export const isBridge = (i, j) => j === BJ && i < 0 && i > WI1 || i === 4 && j >= NZ && j < SJ0 || j === 10 && i > 8 && i < 26 || j === 20 && (i > 10 && i < 14 || i > 22 && i < 26) || i === 30 && j > 13 && j < 18;
 export const isNode = (i, j) => CITIES.some(c => i >= c.i0 && i <= c.i1 && j >= c.j0 && j <= c.j1) || isBridge(i, j);
 export const isBlock = (i, j) => CITIES.some(c => i >= c.i0 && i < c.i1 && j >= c.j0 && j < c.j1);
 export const NODES = [], DIR = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 for (let i = WI0; i <= 34; i++) for (let j = 0; j <= 27; j++) if (isNode(i, j)) NODES.push([i, j]);
 // 橋の路面の高さ。橋の上でなければ null
 export const bridgeY = (x, z) => {
+  if (z > HW.rz - 1 && z < HW.z + 11.5 && x > HW.x0 + 7 && x < HW.x1 - 7) { if (z > HW.z - 11.5) return hwY(x); if (Math.abs(x - HW.rx) < 8.2) return HW.h; }
   for (const b of XB) if (Math.abs(z - b.z) < 8) { const a = b.x - x; if (a > 7 && a < 313) return 9 * smooth(18, 90, a) * smooth(310, 238, a); }
   for (const b of ZB) if (Math.abs(x - b.x) < 8) { const a = z - b.z; if (a > 7 && a < 393) return 9 * smooth(16, 90, a) * smooth(390, 318, a); } return null;
 };

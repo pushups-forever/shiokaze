@@ -2,12 +2,13 @@
 import * as THREE from 'three';
 
 export const BOATS = {
-  speed: { name: 'スピードボート「稲妻」', boat: 1, L: 9, W: 2.5, H: 1.5, max: 56, acc: 16, turn: 1.1, m: 2, seat: [0, .55, -.9], eye: 11 },
-  cruiser: { name: 'クルーザー「白波」', boat: 1, L: 14, W: 4.2, H: 4.6, max: 34, acc: 8, turn: .8, m: 9, seat: [-.7, 2.75, .2], eye: 19, cam: 4 },
-  sailboat: { name: 'ヨット「風まかせ」', boat: 1, L: 12, W: 3.4, H: 3, max: 20, acc: 4.5, turn: .8, m: 6, seat: [0, .9, -3.6], eye: 18, cam: 4 },
-  yacht: { name: '超豪華ヨット「黒真珠」', boat: 1, L: 36, W: 7.8, H: 9.5, max: 32, acc: 5, turn: .42, m: 60, seat: [0, 5.75, 6.4], eye: 40, cam: 8 },
-  mega: { name: 'メガヨット「海王」', boat: 1, L: 60, W: 11, H: 14, max: 29, acc: 3.8, turn: .3, m: 160, seat: [0, 9.2, 11.6], eye: 62, cam: 11 },
-  cruise: { name: 'クルーズ船「ダイヤモンド潮風」', boat: 1, cruise: 1, L: 100, W: 15, H: 27, max: 24, acc: 2.4, turn: .2, m: 600, seat: [0, 17.2, 35.2], eye: 98, cam: 18 },
+  speed: { name: 'スピードボート「稲妻」', boat: 1, L: 9, W: 2.5, H: 1.5, max: 81, acc: 22.4, turn: 1.1, m: 2, seat: [0, .55, -.9], eye: 11 },
+  hydro: { name: '海上ロケット「飛魚X」', boat: 1, L: 10, W: 3.4, H: 1.9, max: 98, acc: 30, turn: 1.15, m: 1.6, seat: [0, .5, -.6], eye: 12, price: 9000000 },
+  cruiser: { name: 'クルーザー「白波」', boat: 1, L: 14, W: 4.2, H: 4.6, max: 49, acc: 11.2, turn: .8, m: 9, seat: [-.7, 2.75, .2], eye: 19, cam: 4 },
+  sailboat: { name: 'ヨット「風まかせ」', boat: 1, L: 12, W: 3.4, H: 3, max: 29, acc: 6.3, turn: .8, m: 6, seat: [0, .9, -3.6], eye: 18, cam: 4 },
+  yacht: { name: '超豪華ヨット「黒真珠」', boat: 1, L: 36, W: 7.8, H: 9.5, max: 46, acc: 7, turn: .42, m: 60, seat: [0, 5.75, 6.4], eye: 40, cam: 8 },
+  mega: { name: 'メガヨット「海王」', boat: 1, L: 60, W: 11, H: 14, max: 42, acc: 5.3, turn: .3, m: 160, seat: [0, 9.2, 11.6], eye: 62, cam: 11 },
+  cruise: { name: 'クルーズ船「ダイヤモンド潮風」', boat: 1, cruise: 1, L: 100, W: 15, H: 27, max: 35, acc: 3.4, turn: .2, m: 600, seat: [0, 17.2, 35.2], eye: 98, cam: 18 },
 };
 const W0 = '#f5f7f7', DK = '#18242d', TK = '#b98a5c';
 export function boatModel(k, b, B, bar, shell, I) {
@@ -17,7 +18,9 @@ export function boatModel(k, b, B, bar, shell, I) {
   const rail = (y, z0, z1, x, h = .95) => two(s => { B('det', s * x, y + h, (z0 + z1) / 2, .06, .05, z1 - z0, '#dfe5e8'); B('det', s * x, y + h * .5, (z0 + z1) / 2, .03, .03, z1 - z0, '#dfe5e8'); const n = Math.round((z1 - z0) / 2); for (let i = 0; i <= n; i++) B('det', s * x, y, z0 + (z1 - z0) * i / n, .05, h, .05, '#dfe5e8'); });
   const wind = (y, z, w, h, lean = .7) => { const g = new THREE.PlaneGeometry(w, Math.hypot(h, lean)); b.geo('det', g, new THREE.Matrix4().makeTranslation(0, y + h / 2, z).multiply(new THREE.Matrix4().makeRotationX(-Math.atan2(lean, h))), DK); };
   const pool = (y, z, w, d) => { B('det', 0, y, z, w + 1, .3, d + 1, TK); B('det', 0, y + .28, z, w, .05, d, '#4fc3d9'); }, sofa = (x, y, z, w, d) => { B('det', x, y, z, w, .4, d, '#efe6d6'); B('det', x, y + .4, z - d / 2 + .12, w, .4, .22, '#e2d6c0'); };
-  if (k === 'speed') {
+  if (k === 'hydro') {
+    hull([[-4.6, .1, .7, .5], [-2, 0, .86, .78], [1, 0, .8, .7], [3.4, .1, .66, .4], [5, .3, .44, .08]]); two(s => { b.geo('paint', shell([[-4.4, -.3, .3, .34], [0, -.42, .36, .42], [2.6, -.34, .34, .34], [4, 0, .24, .06]]), new THREE.Matrix4().makeTranslation(s * 1.28, 0, 0)); B('det', s * .8, .26, -.6, 1, .08, 4.6, '#101418'); B('det', s * 1.3, .3, -4, .08, 1.5, .9, '#101418'); B('glow', s * 1.3, .36, .4, .06, .03, 5, '#ffb347'); }); B('paint', 0, 1.78, -4.1, 3.1, .08, .9); B('det', 0, .86, -2.6, .7, .5, 1.8, '#2a2e32'); for (let i = 0; i < 4; i++) two(s => bar('det', [s * .34, 1.1, -2 - i * .34], [s * .6, 1.5, -2.2 - i * .34], .09, '#d9dee0')); B('det', 0, .84, -.6, .8, .06, 1.2, '#17181a'); wind(.8, .5, .9, .4, .5); B('det', 0, -.5, -4.6, .3, .8, .4, '#15181a');
+  } else if (k === 'speed') {
     hull([[-4.5, -.25, .5, 1.05], [-2, -.42, .56, 1.24], [1, -.4, .66, 1.18], [3, -.2, .78, .76], [4.5, .35, .9, .06]]); B('det', 0, .54, -1.6, 1.9, .05, 3.4, TK); two(s => { B('det', s * .5, .58, -.9, .62, .42, .6, '#1b1d20'); B('det', s * .5, .98, -1.2, .62, .55, .14, '#1b1d20'); B('det', s * .5, .62, .2, .16, .5, .3, '#222'); B('det', s * 1.06, .68, 1.2, .12, .06, 5, '#e2672d'); B('det', s * .62, .2, -4.7, .42, .95, .55, '#15181a'); B('det', s * .62, -.6, -4.7, .13, .9, .26, '#15181a'); }); sofa(0, .58, -2.7, 1.8, .7); wind(.72, .75, 1.7, .55, .6); B('det', 0, 1.6, -2.5, 2, .08, .16, '#e6eaec'); two(s => bar('det', [s * .98, .6, -2.2], [s * .98, 1.62, -2.5], .07, '#e6eaec')); B('det', 0, .78, 2.1, .9, .03, 1.7, '#ded6c4');
   } else if (k === 'cruiser') {
     hull([[-7, -.5, 1, 1.75], [-4, -.8, 1.05, 2.05], [1, -.75, 1.25, 2.05], [4.5, -.4, 1.6, 1.4], [7, .6, 1.95, .07]]); B('det', 0, 1.02, -4.4, 3.5, .06, 4.6, TK); deck(1.1, -2.6, 2.6, 3.2, 1.6, { over: .5, back: 2.4 }); wind(1.3, 3.1, 3, 1.3, 1.2); B('det', 0, 2.8, 1.4, 2.6, .5, .3, W0); wind(3.2, 1.55, 2.4, .5, .3); two(s => sofa(s * .75, 2.8, .2, .8, .7)); sofa(0, 2.8, -1.8, 2.6, .9); two(s => { bar('det', [s * 1.45, 2.8, -1.4], [s * 1.35, 4.5, -1], .09, W0); }); B('det', 0, 4.45, -.2, 3, .1, 2.6, W0); bar('det', [0, 4.5, -.8], [0, 5.5, -1], .06, '#ccc'); sofa(0, 1.08, -5.8, 3, .8); B('det', 0, 1.1, -4.4, 1.2, .5, .8, '#8a5a34'); rail(1.7, 3.2, 5.8, 1.15, .7); B('det', 0, 1.72, 4.2, 1.6, .1, 1.9, '#efe6d6'); B('det', 0, .15, -7.4, 3, .1, 1, TK); for (let i = -1; i < 2; i++) two(s => B('det', s * 2.06, .5, i * 2.1, .06, .28, .95, DK));
@@ -39,10 +42,10 @@ export function boatModel(k, b, B, bar, shell, I) {
 // 船つき場。大きな船は水の深い所につなぐ
 export function marinas(W) {
   const add = (...L) => W.boats.push(...L); W.marinas.push({ x: 60, z: 730 }, { x: -398, z: 285 }, { x: -398, z: 500 }, { x: 200, z: 1790 }, { x: -240, z: 1790 }, { x: -1000, z: 785 });
-  add(['cruiser', -398.6, 262, 0], ['sailboat', -398.2, 280, 0], ['speed', -397.7, 297, 0], ['mega', -402.9, 372, 0], ['cruise', -404.9, 500, 0], ['yacht', -401.2, 226, 0], ['speed', 60, 750.4, Math.PI / 2]);
-  W.pier(200, 1816, 1860, 4); add(['yacht', 193.8, 1838, 0], ['cruiser', 204.4, 1770, 0], ['sailboat', 195.9, 1788, 0], ['speed', 203.6, 1822, 0]);
+  add(['cruiser', -398.6, 262, 0], ['sailboat', -398.2, 280, 0], ['speed', -397.7, 297, 0], ['mega', -402.9, 372, 0], ['cruise', -404.9, 500, 0], ['yacht', -401.2, 226, 0], ['hydro', 72, 750.4, Math.PI / 2]);
+  W.pier(200, 1816, 1860, 4); add(['yacht', 193.8, 1838, 0], ['cruiser', 204.4, 1770, 0], ['sailboat', 195.9, 1788, 0], ['hydro', 204, 1822, 0]);
   W.pier(-240, 1706, 1856, 4); add(['mega', -247.9, 1820, 0], ['speed', -236.4, 1790, 0], ['jetski', -236.9, 1805, 0], ['sailboat', -235.9, 1825, 0]);
-  W.pier(-1000, 726, 832, 4); add(['yacht', -1006.3, 808, 0], ['cruiser', -995.5, 772, 0], ['speed', -996.4, 790, 0], ['jetski', -1003, 768, 0], ['fishing', -995.9, 812, 0]);
+  W.pier(-1000, 726, 832, 4); add(['yacht', -1006.3, 808, 0], ['cruiser', -995.5, 772, 0], ['hydro', -995.6, 790, 0], ['jetski', -1003, 768, 0], ['fishing', -995.9, 812, 0]);
   add(['yacht', 1150, 655.4, Math.PI / 2], ['cruiser', 1287.4, -156, 0], ['speed', -296.4, 2030, 0]);
   for (let z = 260; z < 640; z += 24) { W.tree('palm', -337, z, 1); if (z % 48 < 24) { W.lamp(-352, z + 8, -Math.PI / 2); W.solid('wood', -344, .35, z + 10, .5, .1, 2, { color: '#9a6a3c' }); W.solid('plain', -344, 0, z + 10, .3, .35, 1.6, { color: '#3b4043' }); } W.flat('mark', -366, z, .3, 10, .06, '#e6e4dc'); }
   // クルーズ船の乗り場: 白い屋根の通路と、船員2人

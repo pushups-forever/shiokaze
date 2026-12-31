@@ -13,6 +13,13 @@ import { foodBlock } from './food.js';
 import { LANDS, EXTRA, EAST_TEXT, east, bayD, gloss, scramble, screens } from './east.js';
 import { STATIONS, entrance, monorail } from './transit.js';
 import { bankHall } from './bank.js';
+import { ESTLAND, estateBase } from './estate.js';
+import { estateLot } from './homes.js';
+import { highway } from './highway.js';
+import { facade as deco } from './facade.js';
+import { sora } from './sora.js';
+import { airDesks } from './air.js';
+import { marble } from './estate.js';
 import { clamp, lerp, smooth, seeded, fbm, noise, canvasTex, Builder, Colliders, loft, rand } from './util.js';
 
 export const SEA = -1.6, G = .15;                         // 海面と歩道の高さ
@@ -161,12 +168,12 @@ export class World {
   constructor(scene, quality) {
     this.scene = scene; this.col = new Colliders(); this.group = new THREE.Group(); scene.add(this.group);
     this.parking = []; this.shops = []; this.atms = []; this.vending = []; this.props = []; this.lampPos = []; this.planes = []; this.paintShops = []; this.rng = seeded(20); this.wires = []; this.trees = { round: [], cedar: [], palm: [], bush: [] }; this.hides = []; this.vaults = []; this.dealers = []; this.green = new Map(); this.wetMats = []; this.guards = []; this.baths = []; this.lots = []; this.lifts = []; this.spouts = []; this.steam = []; this.cases = []; this.jewels = []; this.foods = []; this.seats = []; this.marinas = [];
-    this.main = new Patch(-560, -860, 180, 215, 8); this.west = new Patch(-1424, -720, 108, 190, 8); this.isle = new Patch(ISLE.x - 400, ISLE.z - 400, 100, 100, 8); this.southP = new Patch(-720, 948, 176, 118, 8); this.patches = [this.main, this.west, this.isle, this.southP, ...LANDS.map(q => new Patch(q.x0, q.z0, q.nx, q.nz, 8, q)), ...ISLES.map(q => q.patch = new Patch(q.x - q.r, q.z - q.r, Math.ceil(q.r * 2 / q.s), Math.ceil(q.r * 2 / q.s), q.s, q))];
+    this.main = new Patch(-560, -860, 180, 215, 8); this.west = new Patch(-1424, -720, 108, 190, 8); this.isle = new Patch(ISLE.x - 400, ISLE.z - 400, 100, 100, 8); this.southP = new Patch(-720, 948, 176, 118, 8); this.patches = [this.main, this.west, this.isle, this.southP, ...[...LANDS, ESTLAND].map(q => new Patch(q.x0, q.z0, q.nx, q.nz, 8, q)), ...ISLES.map(q => q.patch = new Patch(q.x - q.r, q.z - q.r, Math.ceil(q.r * 2 / q.s), Math.ceil(q.r * 2 / q.s), q.s, q))];
     this.places = []; this.lights = []; this.boats = []; this.signNames = H_SIGNS; this.materials(); const b = this.b = new Builder(this.mats, 240); this.bi = new Builder(this.mats, 48); this.quality = quality; this.bt = new Builder(this.mats, 0);
     for (const p of this.patches) this.group.add(p.mesh(this.mats.terrain));
     this.inner = new THREE.Group(); this.group.add(this.inner); const flat = ['asphalt', 'pave', 'mark', 'grass', 'glow', 'signH', 'signV', 'signB', 'signC', 'signD', 'led', 'news', 'concrete', ...'gyr'.split('').flatMap(c => ['s' + c + 0, 's' + c + 1])];
     const flush = () => { b.lazy(this.group, flat); this.bi.lazy(this.inner, Object.keys(this.mats)); }; // 寸法だけ控えて、近づいた区画から形にする（showInner）
-    this.roads(); this.city(); this.airport(); this.coast(); this.piers(); this.mountain(); this.treasure(); flush(); west(this); flush(); south(this); isles(this); marinas(this); flush(); east(this); monorail(this); flush(); this.airStation(); flush(); this.bt.lazy(this.group, flat); for (const [i, j] of [[4, 3], [4, 4], [-8, 3], [3, 19], [5, 19], [18, 21], [30, 21], [30, 8]]) scramble(this, i, j); flush();
+    this.roads(); this.city(); this.airport(); this.coast(); this.piers(); this.mountain(); this.treasure(); flush(); west(this); flush(); south(this); isles(this); marinas(this); flush(); east(this); monorail(this); flush(); highway(this); estateBase(this); flush(); estateLot(this); airDesks(this); flush(); this.airStation(); flush(); this.bt.lazy(this.group, flat); for (const [i, j] of [[4, 3], [4, 4], [-8, 3], [3, 19], [5, 19], [18, 21], [30, 21], [30, 8]]) scramble(this, i, j); flush();
     this.finish();
   }
   // 近くの区画だけを形にして見せ、遠くなった区画は捨てる。1回に作る量は、とつぜん遠くへ移ったとき以外は小分けにする
@@ -191,7 +198,7 @@ export class World {
       shop: std({ map: shopTex(), roughness: .4, metalness: .1, emissive: '#ffca86', emissiveMap: null, emissiveIntensity: 0 }), f0: facade(0), f1: facade(1), f2: facade(2), f3: facade(3), f4: facade(4), leaf: std({ roughness: .9, map: leafTex(), alphaTest: .45, side: THREE.DoubleSide }),
     };
     this.mats.winlit = std({ roughness: .2, metalness: .3, emissive: '#ffc77d', emissiveIntensity: 0 }); this.mats.water2 = std({ color: '#3f8f9c', roughness: .08, metalness: .2 });
-    this.mats.shop.emissiveMap = this.mats.shop.map; screens(this.mats, basic);
+    marble(this.mats); this.mats.shop.emissiveMap = this.mats.shop.map; screens(this.mats, basic);
     this.mats.leaf.onBeforeCompile = q => { q.fragmentShader = q.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;'); };
     for (const [k, v] of [['asphalt', 1.2], ['pave', 1.6], ['concrete', .5], ['tile', 3], ['wood', .8]]) { this.mats[k].bumpMap = this.mats[k].map; this.mats[k].bumpScale = v; }
     for (const a of [0, 1]) for (const [k, c] of [['g', '#19e0a0'], ['y', '#ffc02e'], ['r', '#ff3b30']]) { const m = this.mats['s' + k + a] = new THREE.MeshBasicMaterial({ color: c }); m.userData.on = new THREE.Color(c); m.userData.off = new THREE.Color(c).multiplyScalar(.08); }
@@ -251,7 +258,7 @@ export class World {
     let hk = kind0 === 'gun' ? 12 : R.int(0, 15); if (hk === 12) { this.nGun = (this.nGun || 0) + 1; if (this.nGun > 4 && kind0 !== 'gun') hk = 0; } const kind = kind0 || SHOPKIND[hk]; lobby(this, x, z, w, d, base, face, kind, hk, h, '#6a6e70'); b.box('plain', x, G + base - .5, z, w + .5, .5, d + .5, { color: R.pick(['#8d4a35', '#40524d', '#d9d3c5', '#5a5f66', '#b88b46']) });
     if (sky) { st = 4; o.color = ['#ffffff', '#a9d4f5', '#ffd9a0', '#9fb4e6', '#a8e6d8', '#f0c0a0', '#e6e0ff'][Math.abs(Math.round(x * 3 + z)) % 7]; } (h > 90 ? this.bt : b).box('f' + st, x, G + base, z, w, h - base, d, o); if (h > 24) gloss(this, x, z, w, d, h, face); b.box('concrete', x, G + h, z, w, .02, d, { faces: 'Y', color: '#9da09f', u: .1, v: .1 });
     for (const [px, pz, a, e] of [[0, d / 2, w, .3], [0, -d / 2, w, .3], [w / 2, 0, .3, d], [-w / 2, 0, .3, d]]) { b.box('plain', x + px, G + h, z + pz, a, 1.1, e, { color: tint }); this.rail(x + px, z + pz, a, e, G + h, 1.1); }
-    if (R() < .6) { b.at('metal', cyl(1.2, 1.2, 2.4, 14), x - w * .25, G + h + .8, z + d * .2, '#d8d2c4'); this.col.box(x - w * .25, z + d * .2, 2.2, 2.2, G + h, G + h + 3.2); } for (let k = 0; k < 3; k++) this.solid('metal', x - w * .3 + k * 2.2, G + h, z - d * .32, 1.6, 1.2, 1, { color: '#c9cdcd' });
+    deco(this, x, z, w, d, h, tint); if (R() < .6) { b.at('metal', cyl(1.2, 1.2, 2.4, 14), x - w * .25, G + h + .8, z + d * .2, '#d8d2c4'); this.col.box(x - w * .25, z + d * .2, 2.2, 2.2, G + h, G + h + 3.2); } for (let k = 0; k < 3; k++) this.solid('metal', x - w * .3 + k * 2.2, G + h, z - d * .32, 1.6, 1.2, 1, { color: '#c9cdcd' });
     if (h > 48) { const [mx, mz] = this.lifts.at(-1).mast; const mh = h > 90 ? 28 : 9; b.at('metal', cyl(.08, h > 90 ? .5 : .14, mh, 6), mx, G + h + 3, mz, '#c8442f'); b.box('glow', mx, G + h + 3 + mh, mz, .35, .35, .35, { color: '#ff4a38' }); }
     // 看板
     if (face === 'S' || face === 'N') { const s = face === 'S' ? 1 : -1; this.sign('signH', hk, x, G + 3.2, z + s * (d / 2 + .1), Math.min(w * .75, 8), Math.min(w * .75, 8) / 4, s > 0 ? 0 : Math.PI); if (R() < .75 && h > 14) this.sign('signV', R.int(0, 15), x + w / 2 - .5, G + 5.4, z + s * (d / 2 + .85), 1.4, 5.6, Math.PI / 2, true); }
@@ -323,7 +330,7 @@ export class World {
 
   city() {
     const R = this.rng, b = this.b; 
-    const special = { '1,1': 'home', '4,2': 'bank', '3,3': 'police', '5,3': 'hospital', '4,1': 'park', '6,2': 'dealer', '0,3': 'genzo', '0,2': 'port', '0,4': 'port', '0,5': 'port', '2,1': 'konbini', '5,1': 'konbini', '2,4': 'konbini', '6,3': 'konbini', '1,3': 'paint', '6,4': 'paint', '7,3': 'lot', '2,3': 'lux', '7,5': 'hideout', '1,5': 'hideout', '2,0': 'lots', '3,0': 'mansion', '5,2': 'bank3', '1,4': 'lux2', '1,2': 'food', '5,6': 'food' };
+    const special = { '1,1': 'home', '4,2': 'bank', '3,3': 'police', '5,3': 'hospital', '4,1': 'park', '6,2': 'dealer', '0,3': 'genzo', '0,2': 'port', '0,4': 'port', '0,5': 'port', '2,1': 'konbini', '5,1': 'konbini', '2,4': 'konbini', '6,3': 'konbini', '1,3': 'paint', '6,4': 'paint', '7,3': 'lot', '2,3': 'lux', '7,5': 'hideout', '1,5': 'hideout', '2,0': 'lots', '3,0': 'mansion', '5,2': 'bank3', '1,4': 'lux2', '1,2': 'food', '5,6': 'food', '3,4': 'sora' };
     Object.assign(special, { '3,5': 'jewel', '1,7': 'konbini', '6,8': 'konbini', '3,9': 'paint', '4,9': 'park', '0,7': 'hideout', '7,6': 'hideout', '2,7': 'lot', '5,7': 'jewel2', '1,9': 'park', '6,10': 'konbini' });
     for (let i = 0; i < 8; i++) for (let j = 0; j < NZ - 1; j++) {
       const res = j < 2 || j === 10 || j === 9 && (i < 3 || i > 5), t = special[i + ',' + j] || (res ? 'res' : i >= 2 && i <= 6 && (j <= 3 || j === 7 || j === 8) ? 'down' : 'mid'); if (t === 'res' || t === 'park' || t === 'home') this.green.set(i + ',' + j, t); this.block(i, j, t, { res, tall: i === 4 || i === 3, tree: j >= 2 && i > 0, wire: res || i === 1 });
@@ -338,7 +345,7 @@ export class World {
       if (t === 'res') { houses(); bush(this, x - 10, z); bush(this, x + 14, z + 1); } else if (t === 'down') { zone(2, 2, o.tall ? 46 : 30, o.tall ? 172 : 88); bin(this, x, z + 29.4); } else if (t === 'mid') { if (R() < .5) zone(3, 2, 12, 36); else { zone(2, 2, 16, 52); bin(this, x, z - 29.4); } }
       else if (t === 'home') { houses([-1]); this.home(); this.house(x + 21.7, z + 14.5, 1); this.house(x - 22.4, z + 14.5, 1); }
       else if (t === 'konbini') { o.res ? houses([-1]) : this.towerRow(x, z - 15, R); this.konbini(x - 14, z + 10); this.tower(x + 17, z + 14, 20, 24, 20, 2, 'S'); }
-      else if (t === 'park') this.park(x, z, i + ',' + j); else if (EXTRA[t]) EXTRA[t](this, x, z); else if (t === 'food') foodBlock(this, x, z); else if (t === 'port') this.port(x, z);
+      else if (t === 'park') this.park(x, z, i + ',' + j); else if (t === 'sora') sora(this, x, z); else if (EXTRA[t]) EXTRA[t](this, x, z); else if (t === 'food') foodBlock(this, x, z); else if (t === 'port') this.port(x, z);
       else if (SHOPS[t]) showroom(this, x, z, SHOPS[t]); else if (t === 'mansion' || t === 'palace') lot(this, t, x, z); else if (t === 'lots') { lot(this, 'cottage', x - 14.6, z, 27, 56); lot(this, 'modern', x + 14.6, z, 27, 56); }
       else if (t === 'sky') skyTower(this, x, z); else if (t.startsWith('jewel')) jewel(this, x, z, t);
       else if (t === 'hideout') { garage(this, x - 14, z + 11); this.tower(x + 13, z + 12, 26, 28, R.range(12, 24), 1, 'S'); this.towerRow(x, z - 17, R); }

@@ -74,3 +74,6 @@ button{font:800 16px/1.2 "M PLUS Rounded 1c",sans-serif;color:var(--cream);backg
 #goalpin{position:absolute;left:0;top:0;pointer-events:none;background:#ff8f1f;color:#1b1005;border-radius:10px;padding:2px 10px;font-weight:800;font-size:15px}#goalpin[hidden]{display:none}#goalpin:after{content:"";position:absolute;left:50%;top:100%;transform:translateX(-50%);border:8px solid transparent;border-top-color:#ff8f1f;border-bottom:0}.playing.inscene #goalpin,.instudio #goalpin,.instudio #homepin,.inscene #homepin{display:none}
 .touch #obj{padding:7px 12px}.touch #obt{font-size:14.5px}.touch #obh{font-size:12px}.touch #obj header,.touch #obf{font-size:12px}#pad #bJob{background:#8a5a1e}
 .land .touch #pad #bJob{top:calc(220px + var(--st))}#pad #bJob{right:16px;top:calc(400px + var(--st))}
+
+.fly #hud>*:not(#toasts):not(#title){visibility:hidden}.fly #pad,.fly #pad *{visibility:hidden}
+.fly #goalpin,.fly .pin{visibility:hidden!important}
