@@ -4,18 +4,35 @@ import { clamp, yen } from './util.js';
 import { game } from './state.js';
 import { inEstate } from './estate.js';
 import { PATH, SEA } from './world.js';
-import { NODES, nodeX, nodeZ, hops, isNode, bridgeY, onGrid, cityAt } from './grid.js';
+import { NODES, nodeX, nodeZ, isNode, bridgeY, cityAt } from './grid.js';
 
 const N = 46, GAP = 6.5, D = [[1, 0], [0, 1], [-1, 0], [0, -1]], $ = id => document.getElementById(id);
-const near = (x, z, r = 130) => NODES.filter(n => Math.abs(nodeX(n[0]) - x) < r && Math.abs(nodeZ(n[1]) - z) < r);
 // 街の外へのびる道。[入口の交差点, 途中の点…]
 const outside = p => { if (inEstate(p.x, p.z, 4) && bridgeY(p.x, p.z) === null) return { n: [19, 10], via: [{ x: 1200, z: 548 }, { x: 1200, z: 424 }] }; if (cityAt(p.x, p.z, 45) || bridgeY(p.x, p.z) !== null) return null; if (p.x > 330 && p.x < 800 && p.z > -460 && p.z < 460) return { n: [8, 3], via: [{ x: 402, z: 0 }] }; if (p.z < -245 && p.z > -660 && p.x > -260 && p.x < 260) { let k = 0, e = 1e9; PATH.forEach((q, i) => { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < e) { e = d; k = i; } }); return { n: [4, 0], via: PATH.slice(0, k + 1).filter((q, i) => i % 5 === 0 || i === k) }; } if (p.x < -560 && p.z < -245 && p.z > -760) return { n: [-7, 0], via: [{ x: -880, z: -330 }] }; if (p.x > -420 && p.x < -320 && p.z > -60 && p.z < 660) { const j = clamp(Math.round((p.z + 240) / 80), 2, 11); return { n: [0, j], via: [] }; } return { sea: 1 }; };
-export function route(a, b) {
-  const A = outside(a), B = outside(b), P0 = { x: a.x, z: a.z }, P1 = { x: b.x, z: b.z }; if (Math.hypot(a.x - b.x, a.z - b.z) < 60 || A?.sea || B?.sea || A && B && A.n?.[0] === B.n?.[0]) return [P0, P1];
-  const S = A?.n ? [A.n] : near(a.x, a.z), E = B?.n ? [B.n] : near(b.x, b.z); if (!S.length || !E.length) return [P0, P1]; let best = 1e9, s, e; const da = n => A?.n ? 0 : Math.abs(nodeX(n[0]) - a.x) + Math.abs(nodeZ(n[1]) - a.z), db = n => B?.n ? 0 : Math.abs(nodeX(n[0]) - b.x) + Math.abs(nodeZ(n[1]) - b.z);
-  for (const m of E) for (const n of S) { const c = hops(n, m) * 80 + da(n) + db(m); if (c < best) { best = c; s = n; e = m; } }
-  const out = [P0]; if (A?.n) out.push(...[...A.via].reverse().map(q => ({ x: q.x, z: q.z }))); let n = s, d = -1; const add = n => out.push({ x: nodeX(n[0]), z: nodeZ(n[1]), node: 1 }); add(n); let k = 0; while (hops(n, e) > 0 && k++ < 200) { const h = hops(n, e), o = D.map((v, i) => [i, [n[0] + v[0], n[1] + v[1]]]).filter(([, m]) => isNode(...m) && hops(m, e) === h - 1); const c = o.find(q => q[0] === d) || o[0]; if (!c) break; if (c[0] === d) out.pop(); d = c[0]; n = c[1]; add(n); }
-  if (B?.n) out.push(...B.via.map(q => ({ x: q.x, z: q.z }))); out.push(P1); return out;
+// 道路のうえの、いちばん近い点。[交差点1, 交差点2, 点, 道までの距離]
+function snap(p) {
+  let b = null, m = 1e9; for (const n of NODES) { const x = nodeX(n[0]), z = nodeZ(n[1]); if (Math.abs(x - p.x) > 210 || Math.abs(z - p.z) > 210) continue; for (const [a, c] of [[1, 0], [0, 1]]) { const e = [n[0] + a, n[1] + c]; if (!isNode(...e)) continue; const q = { x: clamp(p.x, x, x + a * 80), z: clamp(p.z, z, z + c * 80) }, d = Math.hypot(q.x - p.x, q.z - p.z); if (d < m) { m = d; b = { ends: [n, e], q, d }; } } } return b;
+}
+const flat = (x0, z0, x1, z1) => Math.hypot(x1 - x0, z1 - z0), id = n => n[0] * 100 + n[1];
+// 出発・到着のしかた: 道のとちゅうから、どちらの交差点へ行くか
+function gates(p, face) {
+  const o = outside(p); if (o?.sea) { let m = 1e9, n = null; for (const q of NODES) { const d = flat(nodeX(q[0]), nodeZ(q[1]), p.x, p.z); if (d < m) { m = d; n = q; } } return { sea: 1, L: [{ n, c: m, pts: [] }] }; }
+  if (o?.n) { // 街の外の道。道のとちゅうにいるなら、そこから
+    const n = { x: nodeX(o.n[0]), z: nodeZ(o.n[1]) }, V = [n, ...o.via]; let m = 1e9, k = V.length - 1, q = V[k]; for (let i = 0; i < V.length - 1; i++) { const a = V[i], b = V[i + 1], l = (b.x - a.x) ** 2 + (b.z - a.z) ** 2 || 1, t = clamp(((p.x - a.x) * (b.x - a.x) + (p.z - a.z) * (b.z - a.z)) / l, 0, 1), c = { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }, d = flat(c.x, c.z, p.x, p.z); if (d < m) { m = d; k = i; q = c; } }
+    const pts = [q, ...V.slice(1, k + 1).reverse()]; let c = 0, e = q; for (const v of [...pts.slice(1), n]) { c += flat(e.x, e.z, v.x, v.z); e = v; } return { out: id(o.n), L: [{ n: o.n, c, pts }] };
+  }
+  const s = snap(p); if (!s) return null; return { edge: s, L: s.ends.map(n => { const x = nodeX(n[0]) - s.q.x, z = nodeZ(n[1]) - s.q.z, l = Math.hypot(x, z); return { n, c: l + (face !== undefined && l > 6 && (x * Math.sin(face) + z * Math.cos(face)) / l < -.4 ? 45 : 0), pts: [{ ...s.q, node: 1 }] }; }) };
+}
+// 道に沿った最短距離（ダイクストラ法）。曲がり角が少ない方を選び、うしろへ引き返す道は少し損にする
+export function route(a, b, face) {
+  const P0 = { x: a.x, z: a.z, off: 1 }, P1 = { x: b.x, z: b.z }; if (flat(a.x, a.z, b.x, b.z) < 34) return [P0, P1]; const A = gates(a, face), B = gates(b); if (!A || !B || A.sea && B.sea || A.sea && !B.sea && flat(a.x, a.z, b.x, b.z) < 200 || A.out && A.out === B.out) return [P0, P1];
+  if (A.edge && B.edge) { const h = A.edge.ends, k = B.edge.ends, same = id(h[0]) === id(k[0]) && id(h[1]) === id(k[1]); if (same) return [P0, { ...A.edge.q, node: 1 }, { ...B.edge.q, node: 1, off: 1 }, P1]; }
+  const best = new Map(), from = new Map(), Q = [], push = (n, d, c, prev) => { const k = id(n) * 5 + d; if (c < (best.get(k) ?? 1e9)) { best.set(k, c); from.set(k, prev); let i = Q.length; Q.push([c, k, n, d]); while (i) { const u = i - 1 >> 1; if (Q[u][0] <= Q[i][0]) break; [Q[u], Q[i]] = [Q[i], Q[u]]; i = u; } } }, pop = () => { const t = Q[0], e = Q.pop(); if (Q.length) { Q[0] = e; let i = 0; for (;;) { let u = i * 2 + 1; if (u >= Q.length) break; if (u + 1 < Q.length && Q[u + 1][0] < Q[u][0]) u++; if (Q[i][0] <= Q[u][0]) break; [Q[u], Q[i]] = [Q[i], Q[u]]; i = u; } } return t; };
+  for (const g of A.L) { const q = g.pts[0], x = q ? nodeX(g.n[0]) - q.x : 0, z = q ? nodeZ(g.n[1]) - q.z : 0; push(g.n, A.edge && Math.abs(x) + Math.abs(z) > 1 ? Math.abs(x) > Math.abs(z) ? x > 0 ? 0 : 2 : z > 0 ? 1 : 3 : 4, g.c, g); }
+  let end = 1e9, last = null, gate = null; while (Q.length) { const [c, k, n, d] = pop(); if (c > best.get(k)) continue; if (c >= end) break; for (const g of B.L) if (id(g.n) === id(n) && c + g.c < end) { end = c + g.c; last = k; gate = g; } for (let i = 0; i < 4; i++) { if (d < 4 && i === (d + 2) % 4) continue; const m = [n[0] + D[i][0], n[1] + D[i][1]]; if (isNode(...m)) push(m, i, c + 80 + (d < 4 && i !== d ? 6 : 0), k); } }
+  if (last === null) return [P0, P1]; const N0 = []; let k = last, g = null; while (g === null) { const n = Math.floor(k / 5), i = Math.round(n / 100), j = n - i * 100; N0.push({ x: nodeX(i), z: nodeZ(j), node: 1 }); const f = from.get(k); if (typeof f === 'number') k = f; else g = f; }
+  const raw = [P0, ...g.pts, ...N0.reverse(), ...[...gate.pts].reverse(), P1]; if (A.sea) raw[0].sea = 1; raw[raw.length - 2].off = 1; if (B.sea) raw[raw.length - 2].sea = 1;
+  const out = []; for (const q of raw) { const e = out.at(-1), f = out.at(-2); if (e && !e.off && !q.off && flat(e.x, e.z, q.x, q.z) < .5) { out[out.length - 1] = q; continue; } if (e && f && f.node && e.node && q.node && !e.off && !f.off && Math.abs((e.x - f.x) * (q.z - e.z) - (e.z - f.z) * (q.x - e.x)) < 1) out.pop(); out.push({ ...q }); } return out;
 }
 export class Guide {
   constructor(scene) {
@@ -29,14 +46,17 @@ export class Guide {
   update(dt) {
     const P = game.player, q = this.goal(), hide = !q || P.y < -20 || game.jail?.in; if (hide) { this.path = null; this.im.visible = false; return; }
     const d = Math.hypot(q.x - P.x, q.z - P.z); if (q.mine && d < (P.veh ? 13 : 6)) { game.ui.toast(`${q.name || '目的地'}に到着！`, 'good'); game.sfx.good(); return this.clear(); }
-    if ((this.t -= dt) < 0) { this.t = .5; this.path = route(P, q); this.color = q.c; let l = 0; for (let i = 1; i < this.path.length; i++) l += Math.hypot(this.path[i].x - this.path[i - 1].x, this.path[i].z - this.path[i - 1].z); this.len = l; this.mat.color.set(q.c); }
-    const L = this.path, sea = P.veh?.T.boat || P.veh?.T.plane; this.im.visible = d > 16 && !sea && L && (onGrid(P) || P.x > 320 || P.z < -240) && !(L.length === 2 && d > 200); if (!this.im.visible) return;
+    if ((this.t -= dt) < 0) { this.t = .5; this.path = route(P, q, P.veh ? P.veh.h : undefined); this.color = q.c; let l = 0; for (let i = 1; i < this.path.length; i++) l += Math.hypot(this.path[i].x - this.path[i - 1].x, this.path[i].z - this.path[i - 1].z); this.len = l; this.mat.color.set(q.c); }
+    const L = this.path, sea = P.veh?.T.boat || P.veh?.T.plane; this.im.visible = d > 16 && !sea && L && !L[0].sea && !(L.length === 2 && d > 200); if (!this.im.visible) return;
     // 道路の左がわの車線に、矢印をならべて流す
-    let i = 0, along = GAP + (game.clock * 5 % GAP) + (P.veh ? 5 : 0), k = 0; const o = this.o, W = game.world, W2 = 3.4; let used = 0; while (i < L.length - 1 && k < N) { const a = L[i], b = L[i + 1], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz); if (l < .1) { i++; continue; } const ux = dx / l, uz = dz / l, side = a.node && b.node ? W2 : 0; while (along - used < l && k < N) { const t = along - used, x = a.x + ux * t + uz * side, z = a.z + uz * t - ux * side, y = bridgeY(x, z) ?? W.base(x, z); if (y > SEA) { o.position.set(x, y + .1, z); o.rotation.set(0, Math.atan2(ux, uz), 0); o.scale.setScalar(clamp((N - k) / 12, .3, 1) * (P.veh ? 1 : .62)); o.updateMatrix(); this.im.setMatrixAt(k++, o.matrix); } along += GAP; } used += l; i++; }
+    let i = 0, along = GAP + (game.clock * 5 % GAP) + (P.veh ? 5 : 0), k = 0; const o = this.o, W = game.world, W2 = 3.4; let used = 0; while (i < L.length - 1 && k < N) { const a = L[i], b = L[i + 1], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz); if (l < .1) { i++; continue; } if (a.sea) break; const ux = dx / l, uz = dz / l, side = a.node && b.node ? W2 : 0; while (along - used < l && k < N) { const t = along - used, x = a.x + ux * t + uz * side, z = a.z + uz * t - ux * side, y = bridgeY(x, z) ?? W.base(x, z); if (y > SEA) { o.position.set(x, y + .1, z); o.rotation.set(0, Math.atan2(ux, uz), 0); o.scale.setScalar(clamp((N - k) / 12, .3, 1) * (P.veh ? 1 : .62)); o.updateMatrix(); this.im.setMatrixAt(k++, o.matrix); } along += GAP; } used += l; i++; }
     this.im.count = k; this.im.instanceMatrix.needsUpdate = true;
   }
   // 地図の上の線。scale は 1px あたりの太さ合わせ
-  draw(g, w) { const L = this.path; if (!L) return; g.lineJoin = g.lineCap = 'round'; for (const [c, k] of [['#ffffff', 1.7], [this.color, 1]]) { g.strokeStyle = c; g.lineWidth = w * k; g.beginPath(); L.forEach((p, i) => i ? g.lineTo(p.x, p.z) : g.moveTo(p.x, p.z)); g.stroke(); } }
+  draw(g, w) {
+    const L = this.path; if (!L) return; g.lineJoin = g.lineCap = 'round'; const seg = off => { g.beginPath(); let on = 0; for (let i = 0; i < L.length - 1; i++) { if (!!(L[i].off || L[i].sea) !== off) { on = 0; continue; } if (!on) g.moveTo(L[i].x, L[i].z); g.lineTo(L[i + 1].x, L[i + 1].z); on = 1; } };
+    for (const [c, k] of [['#ffffff', 1.7], [this.color, 1]]) { g.strokeStyle = c; g.lineWidth = w * k; seg(false); g.stroke(); g.lineWidth = w * k * .6; g.setLineDash([w * .1, w * 1.9]); seg(true); g.stroke(); g.setLineDash([]); }
+  }
   // 見ている車の名前・最高速度・値段
   plate(dt) {
     const e = $('vinfo'), P = game.player, cam = game.camera; if ((this.pt = (this.pt || 0) - dt) < 0) { this.pt = .12; let b = null, m = .34; if (P.st === 'foot' && !game.film && !P.hidden) for (const v of game.vehicles.list) { if (v.burnt || v.dead) continue; const dx = v.x - cam.position.x, dz = v.z - cam.position.z, d = Math.hypot(dx, dz), r = Math.hypot(v.x - P.x, v.z - P.z) - v.T.L / 2; if (r > 13 || Math.abs(v.y - P.y) > 5) continue; const a = Math.acos(clamp((dx * Math.sin(P.yaw) + dz * Math.cos(P.yaw)) / (d || 1), -1, 1)) - Math.min(.3, v.T.L / 2 / d) * .5 + Math.max(0, r) * .008; if (a < m) { m = a; b = v; } }
