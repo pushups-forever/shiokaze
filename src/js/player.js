@@ -10,7 +10,7 @@ import { bankDesk } from './bank.js';
 import { GUNS } from './weapons.js';
 import { onTrack } from './west.js';
 import { menu, eat } from './food.js';
-import { fun, inMyHome } from './furniture.js';
+import { fun } from './furniture.js';
 import { openRamp, rampAct } from './estate.js';
 import { liftAct } from './tenku.js';
 
@@ -118,12 +118,13 @@ export function interaction() {
   for (const c of W.cases) if (Math.abs(c.x - P.x) < c.w / 2 + 1.3 && Math.abs(c.z - P.z) < 1.8 && P.y < 2) return c.cd > game.clock ? { label: 'ケースは空っぽだ', fn: () => { }, quiet: 1 } : { label: c.big ? 'ガラスを割ってティアラをうばう' : 'ガラスを割って宝石をうばう', fn: () => smash(c) };
   for (const v of W.vending) if (near(v, 1.3, P)) return { label: '自動販売機', fn: () => menu('自動販売機', 'vend', [{ name: 'けっとばす', sub: '何か出てくるかも…？', btn: 'ける', fn: () => { game.ui.closeShop(); game.sfx.bonk(); game.shake = .25; if (v.cd > game.clock) return game.ui.toast('…もう何も出ない'); if (Math.random() < .5) { v.cd = game.clock + 90; eat(['コーンポタージュ', 0, 15, 40]); } else if (Math.random() < .35) { v.cd = game.clock + 90; game.earn(Math.round(rand(3, 30)) * 100, 'つり銭'); } else { game.ui.toast('足が痛い'); N.crime(.2, v.x, v.z); } } }]) };
   if (P.y > SEA + .5 && P.y < 20 && W.ground(P.x + Math.sin(P.h) * 3.6, P.z + Math.cos(P.h) * 3.6) < SEA - .4) return { label: '釣りをする', fn: fish };
-  if (P.st === 'foot' && inMyHome()) return { label: '家具を買って置く', quiet: 1, fn: () => game.furn.shop() };
   return null;
 }
 /* ---------- 店・家・エレベーター ---------- */
+// 自分のベッドのまわりなら、どこからでも寝られる
+function myBed() { const P = game.player; return game.world.places.find(p => p.kind === 'bed' && game.homes.has(p.home) && Math.abs(P.y - p.y) < 2.4 && Math.hypot((p.bx ?? p.x) - P.x, (p.bz ?? p.z) - P.z) < (p.br || 3.4)); }
 function place() {
-  const P = game.player, N = game.police; let q = null, qd = 1.9; for (const p of game.world.places) { if (p.kind === 'metro' || p.kind === 'mono') continue; const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < qd && Math.abs(P.y - p.y) < 2) { q = p; qd = d; } } if (!q) return null; const empty = q.cd > game.clock, pay = (n, f) => { if (game.money < n) return game.ui.toast('お金が足りない', 'bad'); game.money -= n; game.sfx.cash(); f(); };
+  const P = game.player, N = game.police; let q = null, qd = 1.9; for (const p of game.world.places) { if (p.kind === 'metro' || p.kind === 'mono') continue; const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < qd && Math.abs(P.y - p.y) < 2) { q = p; qd = d; } } if (!q && P.st === 'foot') q = myBed(); if (!q) return null; const empty = q.cd > game.clock, pay = (n, f) => { if (game.money < n) return game.ui.toast('お金が足りない', 'bad'); game.money -= n; game.sfx.cash(); f(); };
   if (q.kind === 'lot') return { label: '土地を見る・家を買う', fn: () => game.ui.shop('home', q) };
   if (q.kind === 'bed') return game.homes.has(q.home) ? { label: 'ベッドで寝る（セーブ）', fn: () => { game.homes.last = q.home; game.sleep(); } } : { label: 'この部屋を買う', fn: () => game.ui.shop('home', q) };
   if (q.kind === 'closet') return game.homes.has(q.home) ? { label: '着替える', fn: () => { game.film = new Dress(true); } } : null;

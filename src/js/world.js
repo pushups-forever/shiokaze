@@ -347,7 +347,7 @@ export class World {
       else if (t === 'home') { houses([-1]); this.home(); this.house(x + 21.7, z + 14.5, 1); this.house(x - 22.4, z + 14.5, 1); }
       else if (t === 'konbini') { o.res ? houses([-1]) : this.towerRow(x, z - 15, R); this.konbini(x - 14, z + 10); this.tower(x + 17, z + 14, 20, 24, 20, 2, 'S'); }
       else if (t === 'park') this.park(x, z, i + ',' + j); else if (t === 'sora') sora(this, x, z); else if (EXTRA[t]) EXTRA[t](this, x, z); else if (t === 'food') foodBlock(this, x, z); else if (t === 'port') this.port(x, z);
-      else if (SHOPS[t]) showroom(this, x, z, SHOPS[t]); else if (t === 'mansion' || t === 'palace' || t === 'kinryu') lot(this, t, x, z); else if (t === 'lots') { lot(this, 'cottage', x - 14.6, z, 27, 56); lot(this, 'modern', x + 14.6, z, 27, 56); }
+      else if (SHOPS[t]) showroom(this, x, z, SHOPS[t]); else if (t === 'mansion' || t === 'palace' || t === 'regalia') lot(this, t, x, z); else if (t === 'lots') { lot(this, 'cottage', x - 14.6, z, 27, 56); lot(this, 'modern', x + 14.6, z, 27, 56); }
       else if (t === 'sky') skyTower(this, x, z); else if (t.startsWith('jewel')) jewel(this, x, z, t);
       else if (t === 'hideout') { garage(this, x - 14, z + 11); this.tower(x + 13, z + 12, 26, 28, R.range(12, 24), 1, 'S'); this.towerRow(x, z - 17, R); }
       else if (BANKS[t]) {

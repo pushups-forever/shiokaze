@@ -77,3 +77,18 @@ button{font:800 16px/1.2 "M PLUS Rounded 1c",sans-serif;color:var(--cream);backg
 
 .fly #hud>*:not(#toasts):not(#title){visibility:hidden}.fly #pad,.fly #pad *{visibility:hidden}
 .fly #goalpin,.fly .pin{visibility:hidden!important}
+
+/* スマホ横画面: 重なりをなくした配置。左上の地図のとなりに小さいボタンを2列 */
+body{-webkit-touch-callout:none;overscroll-behavior:none}#pad button[hidden]{display:none!important}
+.land .touch #pad #bHome{top:calc(116px + var(--st))}.land .touch #pad #bFurn,.land .touch #pad #bRadio{left:calc(146px + var(--sl));top:calc(168px + var(--st))}#pad #bFurn{background:#1f7d58;right:16px;top:calc(454px + var(--st))}.driving #pad #bFurn{display:none!important}
+.land .touch #pad #bJob{left:calc(200px + var(--sl));top:calc(12px + var(--st))}.land .touch #pad #bEat{left:calc(200px + var(--sl));top:calc(64px + var(--st))}
+.land .touch #obj{left:calc(272px + var(--sl));right:calc(182px + var(--sr));top:calc(10px + var(--st));max-width:none;min-width:0;transform:none;width:auto}
+.land .touch .pop{animation:none}
+.land .touch #toasts{top:auto!important;bottom:calc(14px + var(--safe));left:calc(14px + var(--sl));max-width:calc(40*var(--vw));font-size:13.5px}.land .touch.driving #toasts{bottom:calc(112px + var(--safe))}
+.land .touch #tip{left:calc(14px + var(--sl) + (var(--W) - 300px)/2);top:auto;bottom:calc(14px + var(--safe));width:min(calc(30*var(--vw)),300px)}
+/* 一覧はなかみだけスクロールし、「とじる」はいつも見える */
+.touch #shop section{max-height:calc(var(--H) - 20px);overflow:hidden}.touch #items{overflow-y:auto;min-height:0;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
+.touch #shop section{display:grid!important;grid-template-columns:1fr auto auto!important;grid-template-rows:auto minmax(0,1fr) auto!important;align-items:center}.touch #shop h2{grid-row:1;grid-column:1!important}.touch #shopm{grid-row:1;grid-column:2!important}.touch #shopClose{grid-row:1;grid-column:3!important;background:var(--red);padding:9px 18px;min-height:42px}.touch #items{grid-row:2;grid-column:1/-1!important;align-self:start;max-height:100%}.touch #shopmsg{grid-row:3;grid-column:1/-1!important}
+.touch #pause section{max-height:calc(var(--H) - 20px);overflow-y:auto}.short.land #pause section{grid-template-columns:1fr 1fr;width:min(620px,100%)}.short.land #pause h2,.short.land #pause .main{grid-column:1/-1}
+.land .touch.driving #tip{left:calc(230px + var(--sl) + min(calc(24*var(--vw)),300px)/2);width:min(calc(24*var(--vw)),300px)}
+.land .touch:has(#vinfo:not([hidden])) #obj{opacity:0}
