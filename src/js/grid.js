@@ -1,5 +1,6 @@
 // 街の道路網: 交差点と区画の番号、橋の高さ、道順さがし
 import { smooth } from './util.js';
+import { lineY } from './roads.js';
 export const NX = 9, NZ = 12, WI0 = -12, WI1 = -4, BJ = 1, SJ0 = 16, SJ1 = 24; // 潮風市 i=0..8 / 月見市 i=-12..-4 / 星浜市 j=16..24 / 東の3つの街 i=14..34
 export const CITIES = [{ name: '潮風市', i0: 0, i1: 8, j0: 0, j1: NZ - 1 }, { name: '月見市', i0: WI0, i1: WI1, j0: 0, j1: NZ - 1 }, { name: '星浜市', i0: -3, i1: 10, j0: SJ0, j1: SJ1 }, { name: '金剛ベイ', i0: 14, i1: 22, j0: 18, j1: 27 }, { name: '夜桜市', i0: 26, i1: 34, j0: 18, j1: 27 }, { name: '雪華市', i0: 26, i1: 34, j0: 4, j1: 13 }];
 export const nodeX = i => -320 + 80 * i, nodeZ = j => -240 + 80 * j;
@@ -23,8 +24,8 @@ export function volAt(x, z, e) {
   const m = e ?? 14; if (x < VL.x - m || x > VL.x1 + m || z > VL.z0 || z < VL.z - m - 46) return null; let s, d; if (z > VL.zc && x < VL.x + 60) { s = VL.z0 - z; d = x - VL.x; } else if (x < VL.x + VL.r1) { const u = VL.x + VL.r1 - x, v = VL.zc - z; if (v < 0) return null; d = VL.r1 - Math.hypot(u, v); s = L1 + VL.r1 * Math.atan2(v, u); } else if (x < VL.xc) { s = L2 + x - VL.x - VL.r1; d = z - VL.z; } else { if (z < VL.z1) return null; const u = x - VL.xc, v = z - VL.z1; d = Math.hypot(u, v) - VL.r2; s = L3 + VL.r2 * Math.atan2(u, v); } return Math.abs(d) > (e ?? volW(s) + .6) ? null : { s, d };
 }
 // 道のふちのかべ。中へ押しもどして、かべの向きを返す
-export function volPush(p, r, y0, y1) {
-  if (p.x < VL.x - 16 || p.x > VL.x1 + 12 || p.z > VL.z0 || p.z < VL.z1) return null; const q = volAt(p.x, p.z, 15); if (!q || Math.abs(q.d) > volW(q.s) + 1.8 || q.s < 1 || q.s > VLEN - 3) return null; const h = volH(q.s), o = Math.abs(q.d) - (volW(q.s) - r); if (o <= 0 || y0 > h + 1.3 || y1 < h - 1) return null; const c = volPt(q.s), k = Math.sign(q.d); p.x -= c.nx * k * o; p.z -= c.nz * k * o; return { x: -c.nx * k, z: -c.nz * k };
+export function volPush(p, r, y0, y1, air) { // air: 空を飛ぶ物。外側からは引きこまない
+  if (p.x < VL.x - 16 || p.x > VL.x1 + 12 || p.z > VL.z0 || p.z < VL.z1) return null; const q = volAt(p.x, p.z, 15); if (!q || Math.abs(q.d) > volW(q.s) + (air ? 0 : 1.8) || q.s < 1 || q.s > VLEN - 3) return null; const h = volH(q.s), o = Math.abs(q.d) - (volW(q.s) - r); if (o <= 0 || y0 > h + 1.3 || y1 < h - 1) return null; const c = volPt(q.s), k = Math.sign(q.d); p.x -= c.nx * k * o; p.z -= c.nz * k * o; return { x: -c.nx * k, z: -c.nz * k };
 }
 export const isBridge = (i, j) => j === BJ && i < 0 && i > WI1 || i === 4 && j >= NZ && j < SJ0 || j === 10 && i > 8 && i < 26 || j === 20 && (i > 10 && i < 14 || i > 22 && i < 26) || i === 30 && j > 13 && j < 18;
 export const isNode = (i, j) => CITIES.some(c => i >= c.i0 && i <= c.i1 && j >= c.j0 && j <= c.j1) || isBridge(i, j);
@@ -34,7 +35,7 @@ for (let i = WI0; i <= 34; i++) for (let j = 0; j <= 27; j++) if (isNode(i, j)) 
 // 橋の路面の高さ。橋の上でなければ null
 export const bridgeY = (x, z) => {
   if (z > HW.rz - 1 && z < HW.z + 11.5 && x > HW.x0 + 7 && x < HW.x1 - 7) { if (z > HW.z - 11.5) return hwY(x); if (Math.abs(x - HW.rx) < 8.2) return HW.h; }
-  if (x > VL.x - 14 && x < VL.x1 + 9 && z <= VL.z0 && z > VL.z - 53) { const q = volAt(x, z); if (q) return volH(q.s); }
+  if (x > VL.x - 14 && x < VL.x1 + 9 && z <= VL.z0 && z > VL.z - 53) { const q = volAt(x, z); if (q) return volH(q.s); } const y = lineY(x, z); if (y !== null) return y;
   for (const b of XB) if (Math.abs(z - b.z) < 8) { const a = b.x - x; if (a > 7 && a < 313) return 9 * smooth(18, 90, a) * smooth(310, 238, a); }
   for (const b of ZB) if (Math.abs(x - b.x) < 8) { const a = z - b.z; if (a > 7 && a < 393) return 9 * smooth(16, 90, a) * smooth(390, 318, a); } return null;
 };

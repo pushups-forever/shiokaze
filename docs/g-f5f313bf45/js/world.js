@@ -23,6 +23,8 @@ import { estateLot, skyLot } from './homes.js';
 import { highway } from './highway.js';
 import { facade as deco } from './facade.js';
 import { sora } from './sora.js';
+import { linePush, carve, nearLine } from './roads.js';
+import { isleLines } from './lines.js';
 import { airDesks } from './air.js';
 import { marble } from './estate.js';
 import { clamp, lerp, smooth, seeded, fbm, noise, canvasTex, Builder, Colliders, loft, rand } from './util.js';
@@ -70,7 +72,7 @@ function rawH(x, z) {
 class Patch {
   constructor(x0, z0, nx, nz, s, o = {}) {
     Object.assign(this, { x0, z0, nx, nz, s, o, x1: x0 + nx * s, z1: z0 + nz * s }); const f = o.h || rawH; this.h = new Float32Array((nx + 1) * (nz + 1));
-    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) this.h[j * (nx + 1) + i] = f(x0 + i * s, z0 + j * s);
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = x0 + i * s, z = z0 + j * s; this.h[j * (nx + 1) + i] = carve(x, z, f(x, z)); }
   }
   at(x, z) {
     const u = (x - this.x0) / this.s, v = (z - this.z0) / this.s; if (u < 0 || v < 0 || u >= this.nx || v >= this.nz) return -14;
@@ -171,14 +173,14 @@ const SMALL = new Set(['mark', 'glow', 'glass', 'dark', 'wood', 'signH', 'signV'
 export const BANKS = { bank: [1, '潮風銀行'], bank2: [12, '月見信用金庫'], bank3: [15, '黒船銀行'], bank4: [16, 'うさぎ銀行'], bank5: [17, '星浜中央銀行'], bank6: [18, 'みなと信託銀行'], bank7: [19, 'きんとき銀行'], bank8: [32, '金剛銀行'], bank9: [33, '夜桜銀行'], bank10: [34, '雪うさぎ銀行'] };
 export class World {
   constructor(scene, quality) {
-    this.scene = scene; this.col = new Colliders(); this.col.extra = volPush; this.group = new THREE.Group(); scene.add(this.group);
+    this.scene = scene; this.col = new Colliders(); this.col.extra = (...a) => volPush(...a) || linePush(...a); this.group = new THREE.Group(); scene.add(this.group);
     this.parking = []; this.shops = []; this.atms = []; this.vending = []; this.props = []; this.lampPos = []; this.planes = []; this.paintShops = []; this.rng = seeded(20); this.wires = []; this.trees = { round: [], cedar: [], palm: [], bush: [] }; this.hides = []; this.vaults = []; this.dealers = []; this.green = new Map(); this.wetMats = []; this.guards = []; this.baths = []; this.lots = []; this.lifts = []; this.spouts = []; this.steam = []; this.cases = []; this.jewels = []; this.foods = []; this.seats = []; this.marinas = [];
     this.main = new Patch(-560, -860, 180, 215, 8); this.west = new Patch(-1424, -720, 108, 190, 8); this.isle = new Patch(ISLE.x - 400, ISLE.z - 400, 100, 100, 8); this.southP = new Patch(-720, 948, 176, 118, 8); this.patches = [this.main, this.west, this.isle, this.southP, ...[...LANDS, ESTLAND].map(q => new Patch(q.x0, q.z0, q.nx, q.nz, 8, q)), ...ISLES.map(q => q.patch = new Patch(q.px ?? q.x - q.r, q.pz0 ?? q.z - q.r, q.nx ?? Math.ceil(q.r * 2 / q.s), q.nz ?? Math.ceil(q.r * 2 / q.s), q.s, q))];
     this.places = []; this.lights = []; this.boats = []; this.signNames = H_SIGNS; this.materials(); const b = this.b = new Builder(this.mats, 240); this.bi = new Builder(this.mats, 48); this.quality = quality; this.bt = new Builder(this.mats, 0);
     for (const p of this.patches) this.group.add(p.mesh(this.mats.terrain));
     this.inner = new THREE.Group(); this.group.add(this.inner); const flat = ['asphalt', 'pave', 'mark', 'grass', 'glow', 'signH', 'signV', 'signB', 'signC', 'signD', 'led', 'news', 'concrete', ...'gyr'.split('').flatMap(c => ['s' + c + 0, 's' + c + 1])];
     const flush = () => { b.lazy(this.group, flat); this.bi.lazy(this.inner, Object.keys(this.mats)); }; // 寸法だけ控えて、近づいた区画から形にする（showInner）
-    this.roads(); this.city(); this.airport(); this.coast(); this.piers(); this.mountain(); this.treasure(); flush(); west(this); flush(); south(this); isles(this); marinas(this); flush(); east(this); monorail(this); flush(); highway(this); estateBase(this); flush(); estateLot(this); skyLot(this); airDesks(this); flush(); this.airStation(); flush(); this.bt.lazy(this.group, flat); for (const [i, j] of [[4, 3], [4, 4], [-8, 3], [3, 19], [5, 19], [18, 21], [30, 21], [30, 8]]) scramble(this, i, j); flush();
+    this.roads(); this.city(); this.airport(); this.coast(); this.piers(); this.mountain(); this.treasure(); flush(); west(this); flush(); south(this); isles(this); marinas(this); flush(); east(this); monorail(this); flush(); highway(this); isleLines(this); estateBase(this); flush(); estateLot(this); skyLot(this); airDesks(this); flush(); this.airStation(); flush(); this.bt.lazy(this.group, flat); for (const [i, j] of [[4, 3], [4, 4], [-8, 3], [3, 19], [5, 19], [18, 21], [30, 21], [30, 8]]) scramble(this, i, j); flush();
     this.finish();
   }
   // 近くの区画だけを形にして見せ、遠くなった区画は捨てる。1回に作る量は、とつぜん遠くへ移ったとき以外は小分けにする
@@ -255,7 +257,7 @@ export class World {
   }
   lamp(x, z, ry) { this.props.push({ t: 'lamp', x, z, y: this.ground(x, z), ry }); }
   prop(t, x, z, ry = 0) { this.props.push({ t, x, z, y: this.ground(x, z), ry }); }
-  tree(t, x, z, s = 1, tint) { if (z > 1286 && z < 1294 && [120, 1120, 2080].some(q => Math.abs(x - q) < 24)) return; if (t === 'cherry') { t = 'round'; tint = '#ffb3c4'; } else if (t === 'snow') { t = 'cedar'; tint = '#e8f2f5'; } this.trees[t].push([x, this.ground(x, z), z, s, this.rng() * 6.3, tint]); this.col.box(x, z, .5 * s, .5 * s, -5, 90); }
+  tree(t, x, z, s = 1, tint) { if (z > 1286 && z < 1294 && [120, 1120, 2080].some(q => Math.abs(x - q) < 24)) return; if (nearLine(x, z, 12)) { this.rng(); return; } if (t === 'cherry') { t = 'round'; tint = '#ffb3c4'; } else if (t === 'snow') { t = 'cedar'; tint = '#e8f2f5'; } this.trees[t].push([x, this.ground(x, z), z, s, this.rng() * 6.3, tint]); this.col.box(x, z, .5 * s, .5 * s, -5, this.ground(x, z) + { round: 5, cedar: 7.6, palm: 6.2, bush: 1 }[t] * s).thin = 1; }
 
   tower(x, z, w, d, h, st, face, kind0) {
     const b = this.b, R = this.rng, tint = R.pick(['#ffffff', '#f1ece2', '#dfe5ea', '#ead9c6', '#d5dcd6', '#c9d2dc']), fl = 3.4, base = 4.4, sky = h > 70; h = base + Math.round((h - base) / fl) * fl;
@@ -420,14 +422,14 @@ export class World {
   }
   mountain() {
     const R = this.rng, b = this.b; let n = 0; while (n < 850) { const x = R.range(-420, 340), z = R.range(-770, -312), h = this.main.at(x, z); if (h < 1.5) { n++; continue; } let ok = Math.hypot(x, z + 595) > 34; for (const p of PATH) if ((p.x - x) ** 2 + (p.z - z) ** 2 < 110) { ok = false; break; } if (ok) n % 40 === 0 ? bush(this, x, z) : R() < .72 ? this.tree('cedar', x, z, R.range(.8, 1.7)) : this.tree('round', x, z, R.range(1, 1.8)); n++; }
-    const y = 62, torii = (x, z, s) => { for (const k of [-1, 1]) { b.at('plain', cyl(.24 * s, .3 * s, 5 * s, 12), x + k * 2.2 * s, this.ground(x, z), z, '#c8351f'); this.col.box(x + k * 2.2 * s, z, .6 * s, .6 * s, 0, 90); } const g = this.ground(x, z); b.box('plain', x, g + 3.9 * s, z, 5.2 * s, .35 * s, .35 * s, { color: '#c8351f' }); b.box('plain', x, g + 5 * s, z, 6.6 * s, .45 * s, .5 * s, { color: '#c8351f' }); b.box('plain', x, g + 5.45 * s, z, 7 * s, .2 * s, .7 * s, { color: '#2a2220' }); };
+    const y = 62, torii = (x, z, s) => { for (const k of [-1, 1]) { b.at('plain', cyl(.24 * s, .3 * s, 5 * s, 12), x + k * 2.2 * s, this.ground(x, z), z, '#c8351f'); this.col.box(x + k * 2.2 * s, z, .6 * s, .6 * s, 0, this.ground(x, z) + 5 * s); } const g = this.ground(x, z); b.box('plain', x, g + 3.9 * s, z, 5.2 * s, .35 * s, .35 * s, { color: '#c8351f' }); b.box('plain', x, g + 5 * s, z, 6.6 * s, .45 * s, .5 * s, { color: '#c8351f' }); b.box('plain', x, g + 5.45 * s, z, 7 * s, .2 * s, .7 * s, { color: '#2a2220' }); };
     torii(0, -572, 1.3); torii(0, -578, 1.1); torii(0, -255, 1.9); this.flat('concrete', 0, -588, 7, 26, y + .1, '#cfc9ba'); b.box('concrete', 0, y, -604, 15, 1, 11, { color: '#b9b2a2' }); this.col.box(0, -604, 15, 11, y - 3, y + 1); for (const x of [-4.5, 4.5]) { b.at('plain', cyl(.2, .2, 3.4), x, y + 1, -600, '#8a3a22'); } this.solid('wood', 0, y + 1, -605, 9, 3.2, 6, { color: '#a8794c' }); this.roof(0, y + 4.2, -604, 13, 10, 3.2, '#3f4a48'); this.sign('signB', 8, 0, y + 3.3, -601.9, 5, .7); b.box('wood', 0, y + 1, -600.6, 2, .8, .8, { color: '#6d4a2c' }); b.box('concrete', 0, y, -597.8, 5, .5, 1.4, { color: '#c3bcac' }); this.col.box(0, -597.8, 5, 1.4, y - 3, y + .5);
     for (const s of [-1, 1]) for (const z of [-583, -592]) { b.box('concrete', s * 5, y, z, .8, .3, .8, { color: '#a9a294' }); b.at('concrete', cyl(.16, .2, 1.1), s * 5, y + .3, z, '#a9a294'); b.box('glow', s * 5, y + 1.4, z, .5, .45, .5, { color: '#ffcf85' }); b.at('concrete', new THREE.ConeGeometry(.65, .5, 4), s * 5, y + 2.1, z, '#8f897c', .78); }
   }
   treasure() {
     const b = this.b, R = this.rng, X = ISLE.x, Z = ISLE.z; b.box('plain', X - 30, 3.02, Z + 60, 300, .03, 26, { faces: 'Y', color: '#b7a273', u: .2, v: .2 }); for (let k = 0; k < 16; k++) for (const s of [-1, 1]) b.box('plain', X - 175 + k * 19, 3, Z + 60 + s * 13.5, 1.4, .4, .8, { color: '#efe7d2' });
     for (let k = 0; k < 170; k++) { const a = R() * 6.28, r = Math.sqrt(R()) * 215, x = X + Math.cos(a) * r, z = Z + Math.sin(a) * r; if (Math.abs(z - Z - 60) < 26 || Math.hypot(x - POI.chest.x, z - POI.chest.z) < 14) continue; const s = R.range(.9, 1.5); if (onSite(x, z)) R(); else this.tree('palm', x, z, s); }
-    const { x, z } = POI.chest, y = this.ground(x, z); for (let k = 0; k < 8; k++) { const a = k / 8 * 6.28, h = R.range(2, 5.5), px = x + Math.cos(a) * 9, pz = z + Math.sin(a) * 9; b.at('concrete', cyl(.6, .75, h, 10), px, this.ground(px, pz) - 1, pz, '#c2b79a'); this.col.box(px, pz, 1.2, 1.2, 0, 90); }
+    const { x, z } = POI.chest, y = this.ground(x, z); for (let k = 0; k < 8; k++) { const a = k / 8 * 6.28, h = R.range(2, 5.5), px = x + Math.cos(a) * 9, pz = z + Math.sin(a) * 9; b.at('concrete', cyl(.6, .75, h, 10), px, this.ground(px, pz) - 1, pz, '#c2b79a'); this.col.box(px, pz, 1.2, 1.2, 0, this.ground(px, pz) - 1 + h); }
     this.chest = new THREE.Group(); const bb = new Builder(this.mats, 0); bb.box('wood', 0, 0, 0, 1.6, .8, 1, { color: '#7a4a24' }); bb.at('wood', new THREE.CylinderGeometry(.5, .5, 1.6, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), 0, .8, 0, '#8a5628'); for (const s of [-.55, .55]) bb.box('metal', s, 0, 0, .14, 1.32, 1.06, { color: '#d8b45a' }); bb.box('metal', 0, .6, .5, .3, .36, .1, { color: '#ffd86b' }); bb.build(this.chest); this.chest.position.set(x, y, z); this.group.add(this.chest);
   }
   finish() {

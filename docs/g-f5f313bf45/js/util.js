@@ -147,11 +147,11 @@ export class Colliders {
     }
   }
   // 円柱を押し戻す。当たったら法線を返す
-  push(p, r, y0, y1) { const e = this.extra?.(p, r, y0, y1), h = this.push0(p, r, y0, y1); return h || e || null; }
+  push(p, r, y0, y1) { const e = this.extra?.(p, r, y0, y1, this.air), h = this.push0(p, r, y0, y1); return h || e || null; }
   push0(p, r, y0, y1) {
     let hit = null;
     this.near(p.x - r, p.x + r, p.z - r, p.z + r, c => {
-      if (y1 < c.y0 || y0 > c.y1) return;
+      if (this.air && c.air) c = c.air; if (y1 < c.y0 || y0 > c.y1) return;
       const qx = clamp(p.x, c.x0, c.x1), qz = clamp(p.z, c.z0, c.z1); let dx = p.x - qx, dz = p.z - qz, d = Math.hypot(dx, dz);
       if (d >= r) return;
       if (d < 1e-5) {
@@ -174,5 +174,6 @@ export class Colliders {
     });
     return best;
   }
-  top(x, z, y) { let b = -1e9; this.near(x, x, z, z, c => { if (x >= c.x0 && x <= c.x1 && z >= c.z0 && z <= c.z1 && c.y1 <= y && c.y1 > b) b = c.y1; }); return b; }
+  // 木のてっぺんには乗れない（thin）。空を飛ぶ物には、厚めに作った道のかべを見た目の厚さで当てる（air）
+  top(x, z, y) { let b = -1e9; this.near(x, x, z, z, c => { if (c.thin) return; if (this.air && c.air) c = c.air; if (x >= c.x0 && x <= c.x1 && z >= c.z0 && z <= c.z1 && c.y1 <= y && c.y1 > b) b = c.y1; }); return b; }
 }
