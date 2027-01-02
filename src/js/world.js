@@ -23,6 +23,8 @@ import { estateLot, skyLot } from './homes.js';
 import { highway } from './highway.js';
 import { facade as deco } from './facade.js';
 import { sora } from './sora.js';
+import { linePush, carve, nearLine } from './roads.js';
+import { isleLines } from './lines.js';
 import { airDesks } from './air.js';
 import { marble } from './estate.js';
 import { clamp, lerp, smooth, seeded, fbm, noise, canvasTex, Builder, Colliders, loft, rand } from './util.js';
@@ -70,7 +72,7 @@ function rawH(x, z) {
 class Patch {
   constructor(x0, z0, nx, nz, s, o = {}) {
     Object.assign(this, { x0, z0, nx, nz, s, o, x1: x0 + nx * s, z1: z0 + nz * s }); const f = o.h || rawH; this.h = new Float32Array((nx + 1) * (nz + 1));
-    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) this.h[j * (nx + 1) + i] = f(x0 + i * s, z0 + j * s);
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = x0 + i * s, z = z0 + j * s; this.h[j * (nx + 1) + i] = carve(x, z, f(x, z)); }
   }
   at(x, z) {
     const u = (x - this.x0) / this.s, v = (z - this.z0) / this.s; if (u < 0 || v < 0 || u >= this.nx || v >= this.nz) return -14;
@@ -171,14 +173,14 @@ const SMALL = new Set(['mark', 'glow', 'glass', 'dark', 'wood', 'signH', 'signV'
 export const BANKS = { bank: [1, '潮風銀行'], bank2: [12, '月見信用金庫'], bank3: [15, '黒船銀行'], bank4: [16, 'うさぎ銀行'], bank5: [17, '星浜中央銀行'], bank6: [18, 'みなと信託銀行'], bank7: [19, 'きんとき銀行'], bank8: [32, '金剛銀行'], bank9: [33, '夜桜銀行'], bank10: [34, '雪うさぎ銀行'] };
 export class World {
   constructor(scene, quality) {
-    this.scene = scene; this.col = new Colliders(); this.col.extra = volPush; this.group = new THREE.Group(); scene.add(this.group);
+    this.scene = scene; this.col = new Colliders(); this.col.extra = (...a) => volPush(...a) || linePush(...a); this.group = new THREE.Group(); scene.add(this.group);
     this.parking = []; this.shops = []; this.atms = []; this.vending = []; this.props = []; this.lampPos = []; this.planes = []; this.paintShops = []; this.rng = seeded(20); this.wires = []; this.trees = { round: [], cedar: [], palm: [], bush: [] }; this.hides = []; this.vaults = []; this.dealers = []; this.green = new Map(); this.wetMats = []; this.guards = []; this.baths = []; this.lots = []; this.lifts = []; this.spouts = []; this.steam = []; this.cases = []; this.jewels = []; this.foods = []; this.seats = []; this.marinas = [];
     this.main = new Patch(-560, -860, 180, 215, 8); this.west = new Patch(-1424, -720, 108, 190, 8); this.isle = new Patch(ISLE.x - 400, ISLE.z - 400, 100, 100, 8); this.southP = new Patch(-720, 948, 176, 118, 8); this.patches = [this.main, this.west, this.isle, this.southP, ...[...LANDS, ESTLAND].map(q => new Patch(q.x0, q.z0, q.nx, q.nz, 8, q)), ...ISLES.map(q => q.patch = new Patch(q.px ?? q.x - q.r, q.pz0 ?? q.z - q.r, q.nx ?? Math.ceil(q.r * 2 / q.s), q.nz ?? Math.ceil(q.r * 2 / q.s), q.s, q))];
     this.places = []; this.lights = []; this.boats = []; this.signNames = H_SIGNS; this.materials(); const b = this.b = new Builder(this.mats, 240); this.bi = new Builder(this.mats, 48); this.quality = quality; this.bt = new Builder(this.mats, 0);
     for (const p of this.patches) this.group.add(p.mesh(this.mats.terrain));
     this.inner = new THREE.Group(); this.group.add(this.inner); const flat = ['asphalt', 'pave', 'mark', 'grass', 'glow', 'signH', 'signV', 'signB', 'signC', 'signD', 'led', 'news', 'concrete', ...'gyr'.split('').flatMap(c => ['s' + c + 0, 's' + c + 1])];
     const flush = () => { b.lazy(this.group, flat); this.bi.lazy(this.inner, Object.keys(this.mats)); }; // 寸法だけ控えて、近づいた区画から形にする（showInner）
-    this.roads(); this.city(); this.airport(); this.coast(); this.piers(); this.mountain(); this.treasure(); flush(); west(this); flush(); south(this); isles(this); marinas(this); flush(); east(this); monorail(this); flush(); highway(this); estateBase(this); flush(); estateLot(this); skyLot(this); airDesks(this); flush(); this.airStation(); flush(); this.bt.lazy(this.group, flat); for (const [i, j] of [[4, 3], [4, 4], [-8, 3], [3, 19], [5, 19], [18, 21], [30, 21], [30, 8]]) scramble(this, i, j); flush();
+    this.roads(); this.city(); this.airport(); this.coast(); this.piers(); this.mountain(); this.treasure(); flush(); west(this); flush(); south(this); isles(this); marinas(this); flush(); east(this); monorail(this); flush(); highway(this); isleLines(this); estateBase(this); flush(); estateLot(this); skyLot(this); airDesks(this); flush(); this.airStation(); flush(); this.bt.lazy(this.group, flat); for (const [i, j] of [[4, 3], [4, 4], [-8, 3], [3, 19], [5, 19], [18, 21], [30, 21], [30, 8]]) scramble(this, i, j); flush();
     this.finish();
   }
   // 近くの区画だけを形にして見せ、遠くなった区画は捨てる。1回に作る量は、とつぜん遠くへ移ったとき以外は小分けにする
@@ -255,7 +257,7 @@ export class World {
   }
   lamp(x, z, ry) { this.props.push({ t: 'lamp', x, z, y: this.ground(x, z), ry }); }
   prop(t, x, z, ry = 0) { this.props.push({ t, x, z, y: this.ground(x, z), ry }); }
-  tree(t, x, z, s = 1, tint) { if (z > 1286 && z < 1294 && [120, 1120, 2080].some(q => Math.abs(x - q) < 24)) return; if (t === 'cherry') { t = 'round'; tint = '#ffb3c4'; } else if (t === 'snow') { t = 'cedar'; tint = '#e8f2f5'; } this.trees[t].push([x, this.ground(x, z), z, s, this.rng() * 6.3, tint]); this.col.box(x, z, .5 * s, .5 * s, -5, 90); }
+  tree(t, x, z, s = 1, tint) { if (z > 1286 && z < 1294 && [120, 1120, 2080].some(q => Math.abs(x - q) < 24)) return; if (nearLine(x, z, 12)) { this.rng(); return; } if (t === 'cherry') { t = 'round'; tint = '#ffb3c4'; } else if (t === 'snow') { t = 'cedar'; tint = '#e8f2f5'; } this.trees[t].push([x, this.ground(x, z), z, s, this.rng() * 6.3, tint]); this.col.box(x, z, .5 * s, .5 * s, -5, 90); }
 
   tower(x, z, w, d, h, st, face, kind0) {
     const b = this.b, R = this.rng, tint = R.pick(['#ffffff', '#f1ece2', '#dfe5ea', '#ead9c6', '#d5dcd6', '#c9d2dc']), fl = 3.4, base = 4.4, sky = h > 70; h = base + Math.round((h - base) / fl) * fl;
