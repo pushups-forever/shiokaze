@@ -159,7 +159,7 @@ export class Vehicle {
     this.av = damp(this.av, clamp(D.d * (w + (to - a) * 4.4), -2.8, 2.8), 10, dt); this.steer = damp(this.steer, clamp(inp.st * .2 - D.d * a * .75, -.6, .6), 10, dt); return { f: Math.cos(p) * sp, l: Math.sin(p) * sp };
   }
   drive(inp, dt) {
-    const T = this.T, W = game.world, up = this.boost || 1; if (this.hp <= 0) inp = { thr: 0, st: 0, hand: 0 }; let s = Math.sin(this.h), c = Math.cos(this.h), f = this.vx * s + this.vz * c, l = this.vx * c - this.vz * s; const v = Math.abs(f), g = W.ground(this.x, this.z, this.y + .35), onG = this.y <= g + .08, wet = 1 - game.wet * .28;
+    const T = this.T, W = game.world, up = this.boost || 1; if (this.hp <= 0) inp = { thr: 0, st: 0, hand: 0 }; let s = Math.sin(this.h), c = Math.cos(this.h), f = this.vx * s + this.vz * c, l = this.vx * c - this.vz * s; const v = Math.abs(f), g = W.ground(this.x, this.z, this.y + .35), onG = this.y <= g + .08 || !this.air && this.vy < .5 && this.y - g < .25 + v * dt * .32, wet = 1 - game.wet * .28; // 下り坂では車体が路面をわずかに遅れて追う。その間もタイヤは地面についている
     const me = this === game.player.veh && !T.bike && !T.bus, beta = Math.atan2(l, Math.max(.1, v)), ab = Math.abs(beta); const sl0 = me && onG ? this.slide(inp, dt, f, l, up, wet) : null; if (me && !onG && this.sl) this.sl.t += dt; this.dr = sl0 ? Math.min(1, (this.dr || 0) + 6 * dt) : Math.max(0, (this.dr || 0) - 3 * dt); const dr = this.dr; this.braking = inp.thr < 0 && f > .5 || inp.hand;
     if (sl0) { f = sl0.f; l = sl0.l; this.slip = Math.abs(l); }
     if (onG) {
