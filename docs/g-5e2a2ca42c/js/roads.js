@@ -35,8 +35,8 @@ export function lineY(x, z) { for (const L of LINES) { const q = lineAt(L, x, z,
 export const nearLine = (x, z, m) => LINES.some(L => lineAt(L, x, z, m));
 export const walled = (L, s, side) => s < L.land && !L.gaps.some(g => g.side === side && Math.abs(g.s - s) < 12.9);
 // 道のふちのかべ。中へ押しもどして、かべの向きを返す
-export function linePush(p, r, y0, y1) {
-  for (const L of LINES) { const q = lineAt(L, p.x, p.z, 15); if (!q || q.s < 1 || q.s > L.len - 3) continue; const k = Math.sign(q.d), w = lineW(L, q.s), h = lineH(L, q.s), o = Math.abs(q.d) - (w - r); if (o <= 0 || Math.abs(q.d) > w + 1.8 || y0 > h + 1.3 || y1 < h - 1 || !walled(L, q.s, k)) continue; const c = linePt(L, q.s); p.x -= c.nx * k * o; p.z -= c.nz * k * o; return { x: -c.nx * k, z: -c.nz * k }; } return null;
+export function linePush(p, r, y0, y1, air) {
+  for (const L of LINES) { const q = lineAt(L, p.x, p.z, 15); if (!q || q.s < 1 || q.s > L.len - 3) continue; const k = Math.sign(q.d), w = lineW(L, q.s), h = lineH(L, q.s), o = Math.abs(q.d) - (w - r); if (o <= 0 || Math.abs(q.d) > w + (air ? 0 : 1.8) || y0 > h + 1.3 || y1 < h - 1 || !walled(L, q.s, k)) continue; const c = linePt(L, q.s); p.x -= c.nx * k * o; p.z -= c.nz * k * o; return { x: -c.nx * k, z: -c.nz * k }; } return null;
 }
 // 道のまわりの地形: 島の上では道の高さにならし、それより手前では道より低くけずる
 export function carve(x, z, h) {

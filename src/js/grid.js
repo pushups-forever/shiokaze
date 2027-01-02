@@ -24,8 +24,8 @@ export function volAt(x, z, e) {
   const m = e ?? 14; if (x < VL.x - m || x > VL.x1 + m || z > VL.z0 || z < VL.z - m - 46) return null; let s, d; if (z > VL.zc && x < VL.x + 60) { s = VL.z0 - z; d = x - VL.x; } else if (x < VL.x + VL.r1) { const u = VL.x + VL.r1 - x, v = VL.zc - z; if (v < 0) return null; d = VL.r1 - Math.hypot(u, v); s = L1 + VL.r1 * Math.atan2(v, u); } else if (x < VL.xc) { s = L2 + x - VL.x - VL.r1; d = z - VL.z; } else { if (z < VL.z1) return null; const u = x - VL.xc, v = z - VL.z1; d = Math.hypot(u, v) - VL.r2; s = L3 + VL.r2 * Math.atan2(u, v); } return Math.abs(d) > (e ?? volW(s) + .6) ? null : { s, d };
 }
 // 道のふちのかべ。中へ押しもどして、かべの向きを返す
-export function volPush(p, r, y0, y1) {
-  if (p.x < VL.x - 16 || p.x > VL.x1 + 12 || p.z > VL.z0 || p.z < VL.z1) return null; const q = volAt(p.x, p.z, 15); if (!q || Math.abs(q.d) > volW(q.s) + 1.8 || q.s < 1 || q.s > VLEN - 3) return null; const h = volH(q.s), o = Math.abs(q.d) - (volW(q.s) - r); if (o <= 0 || y0 > h + 1.3 || y1 < h - 1) return null; const c = volPt(q.s), k = Math.sign(q.d); p.x -= c.nx * k * o; p.z -= c.nz * k * o; return { x: -c.nx * k, z: -c.nz * k };
+export function volPush(p, r, y0, y1, air) { // air: 空を飛ぶ物。外側からは引きこまない
+  if (p.x < VL.x - 16 || p.x > VL.x1 + 12 || p.z > VL.z0 || p.z < VL.z1) return null; const q = volAt(p.x, p.z, 15); if (!q || Math.abs(q.d) > volW(q.s) + (air ? 0 : 1.8) || q.s < 1 || q.s > VLEN - 3) return null; const h = volH(q.s), o = Math.abs(q.d) - (volW(q.s) - r); if (o <= 0 || y0 > h + 1.3 || y1 < h - 1) return null; const c = volPt(q.s), k = Math.sign(q.d); p.x -= c.nx * k * o; p.z -= c.nz * k * o; return { x: -c.nx * k, z: -c.nz * k };
 }
 export const isBridge = (i, j) => j === BJ && i < 0 && i > WI1 || i === 4 && j >= NZ && j < SJ0 || j === 10 && i > 8 && i < 26 || j === 20 && (i > 10 && i < 14 || i > 22 && i < 26) || i === 30 && j > 13 && j < 18;
 export const isNode = (i, j) => CITIES.some(c => i >= c.i0 && i <= c.i1 && j >= c.j0 && j <= c.j1) || isBridge(i, j);
